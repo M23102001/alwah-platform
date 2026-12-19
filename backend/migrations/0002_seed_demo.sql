@@ -1,0 +1,7 @@
+INSERT OR IGNORE INTO users (id, name, phone, password_hash, role, is_active) VALUES (1, 'المدير العام - أ. عبد الرحمن', '01000000001', 'pbkdf2$100000$KC4jh0qTCas_ynRn_gVscQ$77eEwIZ58xOFVXTq4xFKUNoD7Njkqr1QS4DrDHVieCg', 'admin', 1);
+INSERT OR IGNORE INTO users (id, name, phone, password_hash, role, is_active) VALUES (2, 'الشيخ محمد السبيعي', '01000000002', 'pbkdf2$100000$f6kJtNzVDmjWQLL0pkcHqQ$entlxgoCTjr8SEURAdr9PwXiYXd3bBNcbsGK7Q7Krgg', 'teacher', 1);
+INSERT OR IGNORE INTO users (id, name, phone, password_hash, role, is_active) VALUES (3, 'الطالب يوسف أحمد', '01000000003', 'pbkdf2$100000$9aenlLx1APExtHxKqweGnQ$C8Fb7lmMIMwVMtHIAm2xDaWhiZcmBvlEtUaesBFlHr4', 'student', 1);
+INSERT OR IGNORE INTO classes (id, name, teacher_id, schedule) VALUES (1, 'حلقة النور المكثفة', 2, 'السبت والاثنين والأربعاء - 4:30 عصراً');
+INSERT OR IGNORE INTO students (id, user_id, class_id, student_code, phone, parent_phone, current_surah, status) VALUES (1, 3, 1, 'ALW-1001', '01000000003', '01099999999', 78, 'active');
+INSERT OR IGNORE INTO daily_recitations (id, student_id, teacher_id, date, lawh_surah, lawh_from, lawh_to, lawh_grade, madi1_surah, madi1_from, madi1_to, madi1_grade, notes) VALUES (1, 1, 2, '2026-12-18', 78, 1, 20, 'ممتاز', 79, 1, 46, 'جيد جداً', 'أداء متميز وتجويد متقن');
+INSERT OR IGNORE INTO online_sessions (id, title, teacher_id, room_slug, scheduled_at, type, is_active) VALUES (1, 'حلقة التسميع والمراجعة المسائية', 2, 'alwah-noor-evening', '2026-12-18T19:00:00Z', 'class', 1);

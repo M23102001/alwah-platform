@@ -1,0 +1,21 @@
+{
+  "name": "أكاديمية أَلْوَاح | لتحفيظ القرآن الكريم",
+  "short_name": "أكاديمية ألواح",
+  "description": "منصة أَلْوَاح المتكاملة لتحفيظ القرآن الكريم ومتابعة التسميع والاختبارات والحلقات أونلاين",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F8FAFC",
+  "theme_color": "#065F46",
+  "lang": "ar",
+  "dir": "rtl",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

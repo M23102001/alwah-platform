@@ -1,0 +1,26 @@
+{
+  "name": "alwah-backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "build": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "db:migrate:local": "wrangler d1 migrations apply alwah-db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply alwah-db --remote",
+    "db:seed:generate": "node --experimental-strip-types scripts/seed-quran.ts",
+    "db:seed:local": "wrangler d1 execute alwah-db --local --file=./migrations/0002_seed_data.sql",
+    "db:seed:remote": "wrangler d1 execute alwah-db --remote --file=./migrations/0002_seed_data.sql"
+  },
+  "dependencies": {
+    "hono": "^4.7.4",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250321.0",
+    "typescript": "^5.8.2",
+    "wrangler": "^4.4.0"
+  }
+}
