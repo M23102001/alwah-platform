@@ -39,3 +39,86 @@ export const QURAN_JUZ_LIST: JuzMeta[] = [
   { number: 29, name: 'الجزء 29 (تبارك الذي)', startSurah: 67, startAyah: 1, endSurah: 77, endAyah: 50 },
   { number: 30, name: 'الجزء 30 (عم يتساءلون)', startSurah: 78, startAyah: 1, endSurah: 114, endAyah: 6 },
 ];
+
+export function computeNextRange(
+  surahs: Array<{ number: number; ayah_count: number }>,
+  currSurah: number | null | undefined,
+  currFrom: number | null | undefined,
+  currTo: number | null | undefined
+): { surah: number | null; from: number | null; to: number | null } {
+  if (!currSurah || !currTo || surahs.length === 0) {
+    return { surah: null, from: null, to: null };
+  }
+  const meta = surahs.find((s) => s.number === currSurah);
+  if (!meta) return { surah: null, from: null, to: null };
+
+  const chunk = Math.max(1, currTo - (currFrom ?? 1) + 1);
+  if (currTo < meta.ayah_count) {
+    return {
+      surah: currSurah,
+      from: currTo + 1,
+      to: Math.min(meta.ayah_count, currTo + chunk),
+    };
+  }
+  const prevSurahNum = currSurah > 1 ? currSurah - 1 : 1;
+  const prevMeta = surahs.find((s) => s.number === prevSurahNum);
+  return {
+    surah: prevSurahNum,
+    from: 1,
+    to: Math.min(chunk, prevMeta?.ayah_count ?? 10),
+  };
+}
+
+export function getRubRangeForJuz(
+  surahs: Array<{ number: number; ayah_count: number }>,
+  juzNumber: number,
+  rubNumber: number
+): { surah: number; from: number; to: number; label: string } | null {
+  const juz = QURAN_JUZ_LIST.find((j) => j.number === juzNumber);
+  if (!juz) return null;
+  const rub = Math.max(1, Math.min(8, rubNumber));
+
+  // Collect all ayahs in this juz across its surahs
+  const segments: Array<{ surah: number; from: number; to: number; count: number }> = [];
+  let totalAyahs = 0;
+  for (let s = juz.startSurah; s <= juz.endSurah; s++) {
+    const meta = surahs.find((m) => m.number === s);
+    const maxAyah = meta?.ayah_count ?? 1;
+    const from = s === juz.startSurah ? juz.startAyah : 1;
+    const to = s === juz.endSurah ? Math.min(juz.endAyah, maxAyah) : maxAyah;
+    if (to >= from) {
+      const count = to - from + 1;
+      segments.push({ surah: s, from, to, count });
+      totalAyahs += count;
+    }
+  }
+  if (totalAyahs === 0) return null;
+
+  const startIdx = Math.floor(((rub - 1) * totalAyahs) / 8);
+  const endIdx = Math.max(startIdx, Math.floor((rub * totalAyahs) / 8) - 1);
+
+  let acc = 0;
+  let pickedSurah = segments[0]!.surah;
+  let pickedFrom = segments[0]!.from;
+  let pickedTo = segments[0]!.to;
+
+  for (const seg of segments) {
+    const segStart = acc;
+    const segEnd = acc + seg.count - 1;
+    if (startIdx >= segStart && startIdx <= segEnd) {
+      pickedSurah = seg.surah;
+      pickedFrom = seg.from + (startIdx - segStart);
+      const localEnd = Math.min(segEnd, endIdx);
+      pickedTo = seg.from + (localEnd - segStart);
+      break;
+    }
+    acc += seg.count;
+  }
+
+  return {
+    surah: pickedSurah,
+    from: pickedFrom,
+    to: pickedTo,
+    label: `الجزء ${juzNumber} — الربع ${rub}`,
+  };
+}

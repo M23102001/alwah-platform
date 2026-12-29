@@ -19,10 +19,10 @@ export function AdminClassesPage() {
 
   const load = () => {
     setLoading(true);
-    Promise.all([adminApi.listClasses(), adminApi.listUsers('teacher')])
-      .then(([cRes, tRes]) => {
+    Promise.all([adminApi.listClasses(), adminApi.listUsers('teacher'), adminApi.listUsers('admin')])
+      .then(([cRes, tRes, aRes]) => {
         setClasses(cRes.classes);
-        setTeachers(tRes.users);
+        setTeachers([...aRes.users, ...tRes.users]);
       })
       .finally(() => setLoading(false));
   };
@@ -66,7 +66,7 @@ export function AdminClassesPage() {
               <option value="">— غير محدد —</option>
               {teachers.map((t) => (
                 <option key={t.id} value={t.id}>
-                  {t.name}
+                  {t.name}{t.role === 'admin' ? ' (المدير)' : ''}
                 </option>
               ))}
             </Select>

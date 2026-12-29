@@ -36,10 +36,16 @@ export async function listClassesForTeacher(db: D1Database) {
 export async function listAllStudentsForTeacher(
   db: D1Database,
   search?: string,
-  classId?: number
+  classId?: number,
+  branch?: string
 ): Promise<TeacherStudentItem[]> {
   const conditions = ['u.is_active = 1'];
   const binds: Array<string | number> = [];
+
+  if (branch && (branch === 'المنشأة الجديدة' || branch === 'تاج العجم')) {
+    conditions.push('s.branch = ?');
+    binds.push(branch);
+  }
 
   const q = search?.trim();
   if (q && q.length > 0) {
@@ -53,7 +59,7 @@ export async function listAllStudentsForTeacher(
     binds.push(classId);
   }
 
-  const sql = `SELECT s.id, s.user_id, u.name, s.student_code, s.phone, s.parent_phone,
+  const sql = `SELECT s.id, s.user_id, u.name, s.student_code, s.family_code, s.branch, s.phone, s.parent_phone,
                       s.current_surah, qs.name_ar AS current_surah_name, s.status,
                       (SELECT dr.lawh_from FROM daily_recitations dr WHERE dr.student_id = s.id AND dr.lawh_surah = s.current_surah ORDER BY dr.date DESC, dr.id DESC LIMIT 1) AS latest_lawh_from,
                       (SELECT dr.lawh_to FROM daily_recitations dr WHERE dr.student_id = s.id AND dr.lawh_surah = s.current_surah ORDER BY dr.date DESC, dr.id DESC LIMIT 1) AS latest_lawh_to,
@@ -96,10 +102,10 @@ export async function createDailyRecitation(
   input: {
     student_id: number;
     date: string;
-    lawh_surah: number;
-    lawh_from: number;
-    lawh_to: number;
-    lawh_grade: string;
+    lawh_surah?: number | null;
+    lawh_from?: number | null;
+    lawh_to?: number | null;
+    lawh_grade?: string | null;
     madi1_surah?: number | null;
     madi1_from?: number | null;
     madi1_to?: number | null;
@@ -125,9 +131,15 @@ export async function createDailyRecitation(
     next_madi3_from?: number | null;
     next_madi3_to?: number | null;
     next_assignment?: string;
-    range_label?: string | null;
+    lawh_range_label?: string | null;
+    madi1_range_label?: string | null;
+    madi2_range_label?: string | null;
+    madi3_range_label?: string | null;
+    next_lawh_range_label?: string | null;
+    next_madi1_range_label?: string | null;
     next_madi2_range_label?: string | null;
     next_madi3_range_label?: string | null;
+    range_label?: string | null;
     slot_errors?: {
       hifz: number;
       tashkeel: number;
@@ -145,13 +157,16 @@ export async function createDailyRecitation(
     throw new AppError('الطالب غير موجود', 404, 'STUDENT_NOT_FOUND');
   }
 
-  const lawhSurah = await validateAyahRange(
-    db,
-    input.lawh_surah,
-    input.lawh_from,
-    input.lawh_to,
-    'اللوح'
-  );
+  let lawhSurah: { number: number; name_ar: string; ayah_count: number } | null = null;
+  if (input.lawh_surah && input.lawh_from && input.lawh_to) {
+    lawhSurah = await validateAyahRange(
+      db,
+      input.lawh_surah,
+      input.lawh_from,
+      input.lawh_to,
+      'اللوح'
+    );
+  }
 
   if (input.madi1_surah && input.madi1_from && input.madi1_to) {
     await validateAyahRange(db, input.madi1_surah, input.madi1_from, input.madi1_to, 'ماضي 1');
@@ -167,67 +182,77 @@ export async function createDailyRecitation(
     .prepare(
       `INSERT INTO daily_recitations (
         student_id, teacher_id, date,
-        lawh_surah, lawh_from, lawh_to, lawh_grade,
-        madi1_surah, madi1_from, madi1_to, madi1_grade,
-        madi2_surah, madi2_from, madi2_to, madi2_grade,
-        madi3_surah, madi3_from, madi3_to, madi3_grade,
-        next_surah, next_from, next_to,
-        next_madi1_surah, next_madi1_from, next_madi1_to,
-        next_madi2_surah, next_madi2_from, next_madi2_to,
-        next_madi3_surah, next_madi3_from, next_madi3_to,
+        lawh_surah, lawh_from, lawh_to, lawh_grade, lawh_range_label,
+        madi1_surah, madi1_from, madi1_to, madi1_grade, madi1_range_label,
+        madi2_surah, madi2_from, madi2_to, madi2_grade, madi2_range_label,
+        madi3_surah, madi3_from, madi3_to, madi3_grade, madi3_range_label,
+        next_surah, next_from, next_to, next_lawh_range_label,
+        next_madi1_surah, next_madi1_from, next_madi1_to, next_madi1_range_label,
+        next_madi2_surah, next_madi2_from, next_madi2_to, next_madi2_range_label,
+        next_madi3_surah, next_madi3_from, next_madi3_to, next_madi3_range_label,
         next_assignment, notes
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .bind(
       input.student_id,
       teacherId,
       input.date,
-      input.lawh_surah,
-      input.lawh_from,
-      input.lawh_to,
-      input.lawh_grade,
+      input.lawh_surah ?? null,
+      input.lawh_from ?? null,
+      input.lawh_to ?? null,
+      input.lawh_grade ?? null,
+      input.lawh_range_label ?? null,
       input.madi1_surah ?? null,
       input.madi1_from ?? null,
       input.madi1_to ?? null,
       input.madi1_grade ?? null,
+      input.madi1_range_label ?? null,
       input.madi2_surah ?? null,
       input.madi2_from ?? null,
       input.madi2_to ?? null,
       input.madi2_grade ?? null,
+      input.madi2_range_label ?? null,
       input.madi3_surah ?? null,
       input.madi3_from ?? null,
       input.madi3_to ?? null,
       input.madi3_grade ?? null,
+      input.madi3_range_label ?? null,
       input.next_surah ?? null,
       input.next_from ?? null,
       input.next_to ?? null,
+      input.next_lawh_range_label ?? null,
       input.next_madi1_surah ?? null,
       input.next_madi1_from ?? null,
       input.next_madi1_to ?? null,
+      input.next_madi1_range_label ?? null,
       input.next_madi2_surah ?? null,
       input.next_madi2_from ?? null,
       input.next_madi2_to ?? null,
+      input.next_madi2_range_label ?? null,
       input.next_madi3_surah ?? null,
       input.next_madi3_from ?? null,
       input.next_madi3_to ?? null,
+      input.next_madi3_range_label ?? null,
       input.next_assignment ?? null,
       input.notes ?? null
     )
     .run();
 
-  // Update student's current_surah
-  await db
-    .prepare('UPDATE students SET current_surah = ? WHERE id = ?')
-    .bind(input.lawh_surah, input.student_id)
-    .run();
+  // Update student's current_surah only when lawh was actually recited
+  if (input.lawh_surah) {
+    await db
+      .prepare('UPDATE students SET current_surah = ? WHERE id = ?')
+      .bind(input.lawh_surah, input.student_id)
+      .run();
+  }
 
-  const reachedEndOfSurah = input.lawh_to === lawhSurah.ayah_count;
+  const reachedEndOfSurah = Boolean(lawhSurah && input.lawh_to === lawhSurah.ayah_count);
 
   return {
     id: result.meta.last_row_id,
     reached_end_of_surah: reachedEndOfSurah,
-    surah_number: lawhSurah.number,
-    surah_name: lawhSurah.name_ar,
+    surah_number: lawhSurah?.number ?? 0,
+    surah_name: lawhSurah?.name_ar ?? '',
   };
 }
 
@@ -341,9 +366,15 @@ export async function saveRecitationSlot(
     next_madi3_from?: number | null;
     next_madi3_to?: number | null;
     next_assignment?: string;
-    range_label?: string | null;
+    lawh_range_label?: string | null;
+    madi1_range_label?: string | null;
+    madi2_range_label?: string | null;
+    madi3_range_label?: string | null;
+    next_lawh_range_label?: string | null;
+    next_madi1_range_label?: string | null;
     next_madi2_range_label?: string | null;
     next_madi3_range_label?: string | null;
+    range_label?: string | null;
     slot_errors?: {
       hifz: number;
       tashkeel: number;
@@ -417,10 +448,10 @@ export async function saveRecitationSlot(
     await db
       .prepare(
         `UPDATE daily_recitations
-         SET teacher_id = ?, lawh_surah = ?, lawh_from = ?, lawh_to = ?, lawh_grade = ?
+         SET teacher_id = ?, lawh_surah = ?, lawh_from = ?, lawh_to = ?, lawh_grade = ?, lawh_range_label = ?
          WHERE id = ?`
       )
-      .bind(teacherId, input.surah!, input.from!, input.to!, input.grade!, recitationId)
+      .bind(teacherId, input.surah!, input.from!, input.to!, input.grade!, input.range_label ?? null, recitationId)
       .run();
 
     await db
@@ -431,10 +462,10 @@ export async function saveRecitationSlot(
     await db
       .prepare(
         `UPDATE daily_recitations
-         SET teacher_id = ?, madi1_surah = ?, madi1_from = ?, madi1_to = ?, madi1_grade = ?
+         SET teacher_id = ?, madi1_surah = ?, madi1_from = ?, madi1_to = ?, madi1_grade = ?, madi1_range_label = ?
          WHERE id = ?`
       )
-      .bind(teacherId, input.surah!, input.from!, input.to!, input.grade!, recitationId)
+      .bind(teacherId, input.surah!, input.from!, input.to!, input.grade!, input.range_label ?? null, recitationId)
       .run();
   } else if (input.slot === 'madi2') {
     await db
@@ -464,7 +495,11 @@ export async function saveRecitationSlot(
         input.next_to,
         'اللوح الجديد'
       );
-      parts.push(`اللوح: ${nextMeta.name_ar} (${input.next_from}-${input.next_to})`);
+      parts.push(
+        input.next_lawh_range_label
+          ? `اللوح: ${input.next_lawh_range_label}`
+          : `اللوح: ${nextMeta.name_ar} (${input.next_from}-${input.next_to})`
+      );
     }
     if (input.next_madi1_surah && input.next_madi1_from && input.next_madi1_to) {
       const m1 = await validateAyahRange(
@@ -474,7 +509,11 @@ export async function saveRecitationSlot(
         input.next_madi1_to,
         'ماضي 1 الجديد'
       );
-      parts.push(`ماضي 1: ${m1.name_ar} (${input.next_madi1_from}-${input.next_madi1_to})`);
+      parts.push(
+        input.next_madi1_range_label
+          ? `ماضي 1: ${input.next_madi1_range_label}`
+          : `ماضي 1: ${m1.name_ar} (${input.next_madi1_from}-${input.next_madi1_to})`
+      );
     }
     if (input.next_madi2_surah && input.next_madi2_from && input.next_madi2_to) {
       const m2 = await validateAyahRange(
@@ -484,7 +523,11 @@ export async function saveRecitationSlot(
         input.next_madi2_to,
         'ماضي 2 الجديد'
       );
-      parts.push(`ماضي 2: ${m2.name_ar} (${input.next_madi2_from}-${input.next_madi2_to})`);
+      parts.push(
+        input.next_madi2_range_label
+          ? `ماضي 2: ${input.next_madi2_range_label}`
+          : `ماضي 2: ${m2.name_ar} (${input.next_madi2_from}-${input.next_madi2_to})`
+      );
     }
     if (input.next_madi3_surah && input.next_madi3_from && input.next_madi3_to) {
       const m3 = await validateAyahRange(
@@ -494,7 +537,11 @@ export async function saveRecitationSlot(
         input.next_madi3_to,
         'ماضي 3 الجديد'
       );
-      parts.push(`ماضي 3: ${m3.name_ar} (${input.next_madi3_from}-${input.next_madi3_to})`);
+      parts.push(
+        input.next_madi3_range_label
+          ? `ماضي 3: ${input.next_madi3_range_label}`
+          : `ماضي 3: ${m3.name_ar} (${input.next_madi3_from}-${input.next_madi3_to})`
+      );
     }
     const summary = input.next_assignment?.trim() || parts.join(' | ');
     await db
@@ -505,6 +552,7 @@ export async function saveRecitationSlot(
              next_madi1_surah = ?, next_madi1_from = ?, next_madi1_to = ?,
              next_madi2_surah = ?, next_madi2_from = ?, next_madi2_to = ?,
              next_madi3_surah = ?, next_madi3_from = ?, next_madi3_to = ?,
+             next_lawh_range_label = ?, next_madi1_range_label = ?,
              next_madi2_range_label = ?, next_madi3_range_label = ?,
              next_assignment = ?
          WHERE id = ?`
@@ -523,6 +571,8 @@ export async function saveRecitationSlot(
         input.next_madi3_surah ?? null,
         input.next_madi3_from ?? null,
         input.next_madi3_to ?? null,
+        input.next_lawh_range_label ?? null,
+        input.next_madi1_range_label ?? null,
         input.next_madi2_range_label ?? null,
         input.next_madi3_range_label ?? null,
         summary || null,
@@ -589,6 +639,8 @@ export async function updateStudentForTeacher(
     phone?: string;
     parent_phone?: string;
     class_id?: number | null;
+    family_code?: string | null;
+    branch?: 'المنشأة الجديدة' | 'تاج العجم';
     current_surah?: number;
     attendance_mode?: 'online' | 'offline';
     fee_type?: 'paid' | 'exempt';
@@ -619,6 +671,11 @@ export async function updateStudentForTeacher(
 
   const studentUpdates: Array<[string, string | number | null]> = [];
   if (input.parent_phone !== undefined) studentUpdates.push(['parent_phone', input.parent_phone]);
+  if (input.family_code !== undefined) studentUpdates.push(['family_code', input.family_code || null]);
+  if (input.branch !== undefined) {
+    studentUpdates.push(['branch', input.branch]);
+    await db.prepare('UPDATE users SET branch = ? WHERE id = ?').bind(input.branch, row.user_id).run();
+  }
   if (input.class_id !== undefined) studentUpdates.push(['class_id', input.class_id]);
   if (input.current_surah !== undefined) studentUpdates.push(['current_surah', input.current_surah]);
   if (input.attendance_mode !== undefined) studentUpdates.push(['attendance_mode', input.attendance_mode]);

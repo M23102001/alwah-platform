@@ -11,7 +11,7 @@ export function securityHeaders(): MiddlewareHandler<{ Bindings: Bindings; Varia
     c.header('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=()');
     c.header(
       'Content-Security-Policy',
-      "default-src 'self'; script-src 'self' https://meet.jit.si https://accounts.google.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.googleusercontent.com; frame-src 'self' https://meet.jit.si https://accounts.google.com; connect-src 'self' https://accounts.google.com;"
+      "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://meet.mayfirst.org https://jitsi.member.fsf.org https://meet.guifi.net https://framatalk.org https://jitsi.riot.im https://meet.jit.si https://accounts.google.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.googleusercontent.com; frame-src 'self' https://meet.mayfirst.org https://jitsi.member.fsf.org https://meet.guifi.net https://framatalk.org https://jitsi.riot.im https://meet.jit.si https://accounts.google.com; connect-src 'self' wss: https://cdn.jsdelivr.net https://storage.googleapis.com https://accounts.google.com;"
     );
   };
 }

@@ -1,4 +1,5 @@
-export type UserRole = 'admin' | 'teacher' | 'student';
+export type UserRole = 'admin' | 'teacher' | 'student' | 'parent';
+export type AcademyBranch = 'المنشأة الجديدة' | 'تاج العجم';
 
 export type RecitationGrade = 'امتياز' | 'جيد جداً' | 'جيد' | 'مقبول' | 'ضعيف (إعادة)';
 
@@ -10,6 +11,8 @@ export interface AuthUser {
   name: string;
   phone: string;
   role: UserRole;
+  branch?: AcademyBranch;
+  can_collect_fees?: boolean;
   studentId?: number;
   currentSurah?: number;
   placementCompleted?: boolean;
@@ -26,6 +29,7 @@ export interface TeacherStudent {
   user_id: number;
   name: string;
   student_code: string;
+  family_code?: string | null;
   phone: string;
   parent_phone: string;
   current_surah: number;
@@ -34,6 +38,7 @@ export interface TeacherStudent {
   latest_lawh_to?: number | null;
   status: string;
   attendance_mode: 'online' | 'offline';
+  branch?: AcademyBranch;
   fee_type?: 'paid' | 'exempt';
   monthly_fee?: number;
   class_id: number | null;
@@ -85,8 +90,12 @@ export interface DailyRecitation {
   next_madi3_from?: number | null;
   next_madi3_to?: number | null;
   next_assignment?: string | null;
+  lawh_range_label?: string | null;
+  madi1_range_label?: string | null;
   madi2_range_label?: string | null;
   madi3_range_label?: string | null;
+  next_lawh_range_label?: string | null;
+  next_madi1_range_label?: string | null;
   next_madi2_range_label?: string | null;
   next_madi3_range_label?: string | null;
   errors_json?: string | null;
@@ -204,6 +213,10 @@ export interface AdminKpis {
   monthly_income: number;
   monthly_expenses: number;
   net_balance: number;
+  expected_tuition?: number;
+  remaining_tuition?: number;
+  paid_students_count?: number;
+  exempt_students_count?: number;
 }
 
 export interface AdminUserRow {
@@ -212,10 +225,13 @@ export interface AdminUserRow {
   phone: string | null;
   email: string | null;
   role: UserRole;
+  branch?: AcademyBranch;
   is_active: number;
+  can_collect_fees?: number;
   created_at: string;
   student_id: number | null;
   student_code: string | null;
+  family_code?: string | null;
   class_id: number | null;
   class_name: string | null;
   parent_phone: string | null;

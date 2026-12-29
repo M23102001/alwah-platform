@@ -1,6 +1,7 @@
 import {
   createOnlineSession,
   getSessionBySlug,
+  inviteStudentsToSession,
   listOnlineSessions,
   toggleSessionActive,
 } from '../services/session.service';
@@ -10,8 +11,24 @@ import { idParamSchema } from '../validators/common';
 import { createSessionSchema } from '../validators/teacher';
 
 export async function listSessionsController(c: AppContext) {
-  const sessions = await listOnlineSessions(c.env.DB);
+  const user = c.get('user');
+  const sessions = await listOnlineSessions(c.env.DB, user);
   return ok(c, { sessions });
+}
+
+export async function inviteSessionController(c: AppContext) {
+  const user = c.get('user');
+  const slug = c.req.param('slug');
+  if (!slug || !/^[a-z0-9-]+$/.test(slug)) {
+    throw new AppError('معرف الغرفة غير صالح', 400, 'INVALID_ROOM_SLUG');
+  }
+  const body = (await c.req.json().catch(() => ({}))) as { student_ids?: number[] };
+  const ids = Array.isArray(body.student_ids) ? body.student_ids.map(Number).filter(Boolean) : [];
+  if (ids.length === 0) {
+    throw new AppError('اختر طالباً واحداً على الأقل للدعوة', 400, 'NO_STUDENTS');
+  }
+  const res = await inviteStudentsToSession(c.env.DB, slug, user.id, ids);
+  return ok(c, res);
 }
 
 export async function getSessionController(c: AppContext) {

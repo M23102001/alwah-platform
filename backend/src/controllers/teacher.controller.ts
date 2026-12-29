@@ -26,10 +26,18 @@ export async function listTeacherClassesController(c: AppContext) {
 }
 
 export async function listTeacherStudentsController(c: AppContext) {
+  const user = c.get('user');
   const search = c.req.query('search');
   const classIdRaw = c.req.query('classId');
   const classId = classIdRaw ? Number(classIdRaw) : undefined;
-  const students = await listAllStudentsForTeacher(c.env.DB, search, classId);
+  let branch: string | undefined = c.req.query('branch');
+  if (user?.role === 'teacher') {
+    const uRow = await c.env.DB.prepare('SELECT branch FROM users WHERE id = ?')
+      .bind(user.id)
+      .first<{ branch: string }>();
+    branch = uRow?.branch ?? user.branch ?? 'المنشأة الجديدة';
+  }
+  const students = await listAllStudentsForTeacher(c.env.DB, search, classId, branch);
   return ok(c, { students });
 }
 

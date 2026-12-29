@@ -6,10 +6,10 @@ export type AppLang = 'ar' | 'en';
 const DICTIONARY = {
   ar: {
     brand: 'أكاديمية أَلْوَاح',
-    subtitle: 'أكاديمية ألواح لتحفيظ القرآن الكريم',
+    subtitle: 'الجمعية الشرعية — رحلة علم تبدأ من الجذور وتستمر بلا حدود',
     loginTitle: 'تسجيل الدخول',
     registerTitle: 'فتح حساب طالب جديد',
-    loginSub: 'أدخل رقم الهاتف أو اسم المستخدم وكلمة المرور',
+    loginSub: 'أدخل رقم الهاتف أو كود الطالب وكلمة المرور',
     registerSub: 'أنشئ حسابك لمتابعة حفظك وحلقاتك أونلاين',
     phone: 'رقم الهاتف أو كود الطالب',
     parentPhone: 'هاتف ولي الأمر (اختياري)',
@@ -17,6 +17,19 @@ const DICTIONARY = {
     password: 'كلمة المرور',
     loginBtn: 'دخول إلى المنصة',
     registerBtn: 'إنشاء حساب طالب',
+    forgotTitle: 'نسيت كلمة السر',
+    forgotSub: 'أدخل رقم الهاتف أو كود الطالب أو البريد الإلكتروني لإرسال رمز الاستعادة',
+    forgotLink: 'نسيت كلمة السر؟',
+    sendOtpBtn: 'إرسال رمز الاستعادة',
+    resetTitle: 'تعيين كلمة مرور جديدة',
+    resetSub: 'أدخل رمز الاستعادة (6 أرقام) وكلمة المرور الجديدة',
+    otpLabel: 'رمز الاستعادة (6 أرقام)',
+    newPasswordLabel: 'كلمة المرور الجديدة',
+    resetBtn: 'تغيير كلمة المرور',
+    loginSubGoogle: 'أدخل رقم الهاتف أو كود الطالب أو استخدم حساب جوجل',
+    branchMain: 'فرع المنشأة الجديدة',
+    branchTaj: 'فرع تاج العجم',
+    defaultCountry: 'مصر',
     checking: 'جاري التحقق...',
     creatingAccount: 'جاري إنشاء الحساب...',
     noAccount: 'طالب جديد؟ افتح حساباً الآن',
@@ -34,11 +47,14 @@ const DICTIONARY = {
     aiSend: 'إرسال',
     nav: {
       '/admin': 'لوحة القيادة',
-      '/admin/users': 'المستخدمون والطلاب',
+      '/admin/students': 'إدارة الطلاب',
+      '/admin/users': 'المعلمون والمستخدمون',
       '/admin/classes': 'الحلقات',
-      '/admin/finances': 'المالية',
+      '/admin/finances': 'الإيرادات والتحصيل',
+      '/admin/expenses': 'المصروفات',
       '/admin/salaries': 'الرواتب',
       '/admin/reports': 'التقارير والأوائل',
+      '/ijazat': 'الإجازات والبرامج',
       '/competitions': 'المسابقات',
       '/admin/certificates': 'لوحة الشرف',
       '/admin/books': 'المكتبة العلمية',
@@ -53,21 +69,44 @@ const DICTIONARY = {
       '/student/library': 'المكتبة',
       '/mushaf': 'المصحف الإلكتروني',
       '/assistant': 'المساعد الذكي AI',
+      '/admin/bot-control': 'إدارة البوت العلمي',
+      '/parent': 'بوابة ولي الأمر',
+      '/calendar': 'تقويم الحصص',
+      '/inbox': 'صندوق الرسائل',
+      '/teacher/timetable': 'جدول الأوقات المتاحة',
+      '/teacher/salary': 'المستحقات والرواتب',
+      '/class-reports': 'تقارير الحصص',
+      '/help': 'المساعدة والدعم',
+      '/profile': 'ملفي الشخصي',
+      '/settings': 'الإعدادات',
     } as Record<string, string>,
   },
   en: {
     brand: 'Alwah Academy',
-    subtitle: 'Quran Memorization Academy',
+    subtitle: 'Al-Jamiyyah Al-Shariyyah — A Journey of Knowledge Without Limits',
     loginTitle: 'Sign In',
     registerTitle: 'Create Student Account',
-    loginSub: 'Sign in with your phone/username or Google account',
+    loginSub: 'Sign in with your phone number or student code and password',
     registerSub: 'Create your student account to track memorization & live classes',
-    phone: 'Phone, Code, or Username',
+    phone: 'Phone Number or Student Code',
     parentPhone: 'Parent Phone (Optional)',
     fullName: 'Full Name',
     password: 'Password',
     loginBtn: 'Sign In',
     registerBtn: 'Create Account',
+    forgotTitle: 'Forgot Password',
+    forgotSub: 'Enter your phone number, student code, or email to receive a reset code',
+    forgotLink: 'Forgot password?',
+    sendOtpBtn: 'Send Reset Code',
+    resetTitle: 'Set New Password',
+    resetSub: 'Enter the 6-digit reset code and your new password',
+    otpLabel: 'Reset Code (6 digits)',
+    newPasswordLabel: 'New Password',
+    resetBtn: 'Update Password',
+    loginSubGoogle: 'Sign in with your phone/student code or Google account',
+    branchMain: 'Al-Mansha’a Al-Jadidah Branch',
+    branchTaj: 'Taj Al-Ajam Branch',
+    defaultCountry: 'Egypt',
     checking: 'Verifying...',
     creatingAccount: 'Creating account...',
     noAccount: 'New student? Create an account',
@@ -85,11 +124,14 @@ const DICTIONARY = {
     aiSend: 'Send',
     nav: {
       '/admin': 'Dashboard',
-      '/admin/users': 'Users & Students',
+      '/admin/students': 'Students',
+      '/admin/users': 'Teachers & Users',
       '/admin/classes': 'Classes',
-      '/admin/finances': 'Finances',
+      '/admin/finances': 'Revenues & Collections',
+      '/admin/expenses': 'Expenses',
       '/admin/salaries': 'Salaries',
       '/admin/reports': 'Reports & Top Students',
+      '/ijazat': 'Ijazat & Programs',
       '/competitions': 'Competitions',
       '/admin/certificates': 'Certificates',
       '/admin/books': 'Library',
@@ -104,6 +146,16 @@ const DICTIONARY = {
       '/student/library': 'Library',
       '/mushaf': 'Electronic Mushaf',
       '/assistant': 'Smart AI Assistant',
+      '/admin/bot-control': 'AI Bot Control',
+      '/parent': 'Parent Portal',
+      '/calendar': 'Classes Calendar',
+      '/inbox': 'Messages Inbox',
+      '/teacher/timetable': 'Time Table',
+      '/teacher/salary': 'Salary Report',
+      '/class-reports': 'Class Reports',
+      '/help': 'Help & Support',
+      '/profile': 'My Profile',
+      '/settings': 'Settings',
     } as Record<string, string>,
   },
 };
@@ -120,8 +172,8 @@ const ThemeLangContext = createContext<ThemeLangContextValue | null>(null);
 
 export function ThemeLangProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<ThemeMode>(() => {
-    const saved = localStorage.getItem('alwah_theme');
-    return saved === 'dark' ? 'dark' : 'light';
+    const saved = localStorage.getItem('alwah_theme_v2');
+    return saved === 'light' ? 'light' : 'dark';
   });
 
   const [lang, setLang] = useState<AppLang>(() => {
@@ -136,13 +188,17 @@ export function ThemeLangProvider({ children }: { children: ReactNode }) {
     } else {
       root.classList.remove('dark');
     }
-    localStorage.setItem('alwah_theme', theme);
+    localStorage.setItem('alwah_theme_v2', theme);
   }, [theme]);
 
   useEffect(() => {
     const root = document.documentElement;
     root.lang = lang;
     root.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    document.title =
+      lang === 'ar'
+        ? 'أكاديمية أَلْوَاح | الجمعية الشرعية — رحلة علم تبدأ من الجذور وتستمر بلا حدود'
+        : 'Alwah Academy | Quran & Arabic Learning Platform';
     localStorage.setItem('alwah_lang', lang);
   }, [lang]);
 

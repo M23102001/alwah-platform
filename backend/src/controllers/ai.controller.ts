@@ -6,6 +6,7 @@ import { AppError, ok } from '../utils/response';
 const chatSchema = z.object({
   message: z.string().trim().min(1, 'الرسالة مطلوبة').max(2000),
   lang: z.enum(['ar', 'en']).default('ar'),
+  mode: z.enum(['qa', 'coach', 'tafsir', 'mutashabihat', 'kids']).default('qa'),
   history: z
     .array(
       z.object({
@@ -18,34 +19,41 @@ const chatSchema = z.object({
 });
 
 export async function aiStatusController(c: AppContext) {
-  return ok(c, { enabled: Boolean(c.env.GEMINI_API_KEY) });
+  const hasGemini = Boolean(c.env.GEMINI_API_KEY);
+  const hasWorkersAi = Boolean(c.env.AI);
+  const activeProvider = hasGemini ? 'gemini' : hasWorkersAi ? 'workers_ai' : 'knowledge_base';
+  return ok(c, {
+    enabled: hasGemini || hasWorkersAi,
+    has_gemini: hasGemini,
+    has_workers_ai: hasWorkersAi,
+    active_provider: activeProvider,
+  });
 }
 
 export async function aiChatController(c: AppContext) {
-  const apiKey = c.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    throw new AppError(
-      'مفتاح الذكاء الاصطناعي GEMINI_API_KEY غير مضبوط بعد على الخادم',
-      503,
-      'AI_NOT_CONFIGURED'
-    );
-  }
+  const apiKey = c.env.GEMINI_API_KEY ?? '';
 
-  const body = await c.req.json();
+  const body = await c.req.json().catch(() => null);
   const parsed = chatSchema.safeParse(body);
   if (!parsed.success) {
     throw new AppError('بيانات المحادثة غير صالحة', 400, 'VALIDATION_ERROR');
   }
 
   const user = c.get('user');
-  const reply = await askAlwahAssistant(
+  const result = await askAlwahAssistant(
     c.env.DB,
     apiKey,
     user,
     parsed.data.message,
     parsed.data.history,
-    parsed.data.lang
+    parsed.data.lang,
+    parsed.data.mode,
+    c.env.AI
   );
 
-  return ok(c, { reply });
+  return ok(c, {
+    reply: result.reply,
+    provider: result.provider,
+    cited_sources: result.citedSources,
+  });
 }

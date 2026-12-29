@@ -5,20 +5,33 @@ import { Badge, Button, Card, Input, Select, Skeleton } from '../../components/u
 import { useToast } from '../../hooks/useToast';
 import { DashboardLayout } from '../../layouts/DashboardLayout';
 import { adminApi } from '../../services/admin.api';
-import type { AdminClassRow, AdminUserRow, UserRole } from '../../types';
+import { quranApi } from '../../services/quran.api';
+import type { AdminClassRow, AdminUserRow, SurahMeta, UserRole } from '../../types';
 
-export function AdminUsersPage() {
+export function AdminUsersPage({ section = 'staff' }: { section?: 'staff' | 'students' }) {
+  const isStudents = section === 'students';
   const { showToast } = useToast();
   const [users, setUsers] = useState<AdminUserRow[]>([]);
   const [classes, setClasses] = useState<AdminClassRow[]>([]);
+  const [surahs, setSurahs] = useState<SurahMeta[]>([]);
+  const [modeFilter, setModeFilter] = useState<'all' | 'online' | 'offline'>('all');
+  const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
 
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState<UserRole>('student');
+  const [role, setRole] = useState<UserRole>(isStudents ? 'student' : 'teacher');
+  const [branch, setBranch] = useState<'المنشأة الجديدة' | 'تاج العجم'>('المنشأة الجديدة');
+  const [branchFilter, setBranchFilter] = useState<'all' | 'المنشأة الجديدة' | 'تاج العجم'>('all');
   const [classId, setClassId] = useState<string>('');
+  const [currentSurah, setCurrentSurah] = useState<number>(114);
+  const [educationStage, setEducationStage] = useState('');
   const [parentPhone, setParentPhone] = useState('');
+  const [familyCode, setFamilyCode] = useState('');
+  const [resets, setResets] = useState<
+    Array<{ id: number; user_name: string; identifier: string; role: string; otp_code: string; status: string }>
+  >([]);
   const [attendanceMode, setAttendanceMode] = useState<'offline' | 'online'>('offline');
   const [feeType, setFeeType] = useState<'paid' | 'exempt'>('paid');
   const [monthlyFee, setMonthlyFee] = useState('50');
@@ -28,6 +41,7 @@ export function AdminUsersPage() {
   const [editingFeeUserId, setEditingFeeUserId] = useState<number | null>(null);
   const [editingFeeValue, setEditingFeeValue] = useState('');
   const [editingUser, setEditingUser] = useState<AdminUserRow | null>(null);
+  const [showAllUsers, setShowAllUsers] = useState(false);
 
   // Bulk add state
   const [bulkNamesText, setBulkNamesText] = useState('');
@@ -36,13 +50,19 @@ export function AdminUsersPage() {
 
   const load = () => {
     setLoading(true);
-    Promise.all([adminApi.listUsers(), adminApi.listClasses()])
-      .then(([uRes, cRes]) => {
+    Promise.all([adminApi.listUsers(), adminApi.listClasses(), quranApi.listSurahs(), adminApi.listPasswordResets()])
+      .then(([uRes, cRes, qRes, rRes]) => {
         setUsers(uRes.users);
         setClasses(cRes.classes);
+        setSurahs(qRes.surahs);
+        setResets(rRes.resets);
       })
       .finally(() => setLoading(false));
   };
+
+  useEffect(() => {
+    setRole(isStudents ? 'student' : 'teacher');
+  }, [isStudents]);
 
   useEffect(() => {
     load();
@@ -73,8 +93,12 @@ export function AdminUsersPage() {
         phone: phone.trim() || undefined,
         password: password.trim() || undefined,
         role,
+        branch,
         class_id: role === 'student' && classId ? Number(classId) : null,
+        current_surah: role === 'student' ? currentSurah : undefined,
+        education_stage: role === 'student' && educationStage.trim() ? educationStage.trim() : undefined,
         parent_phone: role === 'student' && parentPhone.trim() ? parentPhone.trim() : undefined,
+        family_code: role === 'student' && familyCode.trim() ? familyCode.trim() : undefined,
         attendance_mode: role === 'student' ? attendanceMode : undefined,
         fee_type: role === 'student' ? feeType : undefined,
         monthly_fee: role === 'student' ? (feeType === 'exempt' ? 0 : Number(monthlyFee) || 0) : undefined,
@@ -113,6 +137,7 @@ export function AdminUsersPage() {
         names,
         class_id: classId ? Number(classId) : null,
         attendance_mode: attendanceMode,
+        branch,
         fee_type: feeType,
         monthly_fee: feeType === 'exempt' ? 0 : Number(monthlyFee) || 0,
       });
@@ -188,14 +213,22 @@ export function AdminUsersPage() {
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">
-            إدارة المستخدمين والطلاب
+            {isStudents ? 'إدارة الطلاب' : 'المعلمون والمستخدمون'}
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            يمكنك إضافة الطلاب بالاسم فقط (بدون رقم هاتف أو ولي أمر) — يدخل الطالب بكوده + كلمة السر الموحدة <code className="font-bold">123456</code>
+            {isStudents
+              ? (
+                <>
+                  يمكنك إضافة الطلاب بالاسم فقط (بدون رقم هاتف أو ولي أمر) — يدخل الطالب بكوده + كلمة السر الموحدة{' '}
+                  <code className="font-bold">123456</code>
+                </>
+              )
+              : 'إدارة حسابات المعلمين والمشرفين وأولياء الأمور وصلاحيات الخزنة والفروع'}
           </p>
         </div>
 
-        {/* Bulk Add Card */}
+        {/* Bulk Add Card (Students Only) */}
+        {isStudents && (
         <Card className="p-5 border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50/30 dark:bg-emerald-950/20 space-y-4">
           <div className="flex items-center gap-2 font-extrabold text-slate-900 dark:text-white">
             <Users className="w-5 h-5 text-[#065F46] dark:text-emerald-400" />
@@ -204,7 +237,7 @@ export function AdminUsersPage() {
           <form onSubmit={handleBulkAdd} className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             <label className="lg:col-span-2 block space-y-1.5">
               <span className="block text-xs font-semibold text-slate-600 dark:text-slate-300">
-                اكتب أسماء الطلاب (كل اسم في سطر منفصل) — يأخذ الإعدادات المختارة بالأسفل (الفصل / أوفلاين أو أونلاين / الرسوم)
+                اكتب أسماء الطلاب (كل اسم في سطر منفصل) — يأخذ الإعدادات المختارة بالأسفل (الفرع / الفصل / أوفلاين أو أونلاين / الرسوم)
               </span>
               <textarea
                 rows={4}
@@ -244,6 +277,7 @@ export function AdminUsersPage() {
             </div>
           )}
         </Card>
+        )}
 
         {/* Single Add Card */}
         <Card className="p-5">
@@ -267,23 +301,47 @@ export function AdminUsersPage() {
               required={role !== 'student'}
               dir="ltr"
             />
-            <Select label="الدور" value={role} onChange={(e) => setRole(e.target.value as UserRole)}>
-              <option value="student">طالب</option>
-              <option value="teacher">معلم</option>
-              <option value="admin">مدير</option>
+            {!isStudents && (
+              <Select label="الدور" value={role} onChange={(e) => setRole(e.target.value as UserRole)}>
+                <option value="teacher">معلم / معلمة</option>
+                <option value="admin">مدير</option>
+                <option value="parent">ولي أمر</option>
+              </Select>
+            )}
+            <Select label="الفرع" value={branch} onChange={(e) => setBranch(e.target.value as 'المنشأة الجديدة' | 'تاج العجم')}>
+              <option value="المنشأة الجديدة">فرع المنشأة الجديدة</option>
+              <option value="تاج العجم">فرع تاج العجم</option>
             </Select>
 
             {role === 'student' && (
               <>
-                <Select label="الفصل / الحلقة (اختياري)" value={classId} onChange={(e) => setClassId(e.target.value)}>
+                <Select label="الفصل / الحلقة والمواعيد (اختياري)" value={classId} onChange={(e) => setClassId(e.target.value)}>
                   <option value="">— عام (يظهر للجميع) —</option>
                   {classes.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.name}
+                      {c.name} — {c.schedule}
                     </option>
                   ))}
                 </Select>
+                <Select
+                  label="السورة الحالية للطالب"
+                  value={currentSurah}
+                  onChange={(e) => setCurrentSurah(Number(e.target.value))}
+                >
+                  {surahs.map((s) => (
+                    <option key={s.number} value={s.number}>
+                      {s.number}. {s.name_ar}
+                    </option>
+                  ))}
+                </Select>
+                <Input
+                  label="الصف / المرحلة الدراسية (اختياري)"
+                  placeholder="مثال: الرابع الابتدائي"
+                  value={educationStage}
+                  onChange={(e) => setEducationStage(e.target.value)}
+                />
                 <Input label="هاتف ولي الأمر (اختياري)" value={parentPhone} onChange={(e) => setParentPhone(e.target.value)} dir="ltr" />
+                <Input label="الكود الموحد للأشقاء (اختياري)" placeholder="FAM-101" value={familyCode} onChange={(e) => setFamilyCode(e.target.value)} dir="ltr" />
                 <Select
                   label="نظام الحضور"
                   value={attendanceMode}
@@ -314,41 +372,168 @@ export function AdminUsersPage() {
 
             <Button type="submit" disabled={creating} className="alwah-shimmer-btn">
               <Plus className="w-4 h-4" />
-              {creating ? 'جاري الإضافة...' : 'إضافة مستخدم'}
+              {creating ? 'جاري الإضافة...' : isStudents ? 'إضافة طالب' : 'إضافة مستخدم'}
             </Button>
           </form>
+        </Card>
+
+        <Card className="p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            {isStudents && (['all', 'offline', 'online'] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setModeFilter(m)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition ${
+                  modeFilter === m
+                    ? 'bg-[#065F46] text-white'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
+                }`}
+              >
+                {m === 'all' ? 'الكل' : m === 'online' ? 'أونلاين فقط' : 'أوفلاين فقط'}
+              </button>
+            ))}
+            <Select
+              value={branchFilter}
+              onChange={(e) => setBranchFilter(e.target.value as 'all' | 'المنشأة الجديدة' | 'تاج العجم')}
+            >
+              <option value="all">كل الفروع</option>
+              <option value="المنشأة الجديدة">فرع المنشأة الجديدة</option>
+              <option value="تاج العجم">فرع تاج العجم</option>
+            </Select>
+          </div>
+          <div className="w-full sm:w-64">
+            <Input
+              placeholder="بحث بالاسم أو الكود أو العنوان..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
         </Card>
 
         <Card className="overflow-hidden">
           {loading ? (
             <div className="p-6"><Skeleton className="h-40 w-full" /></div>
-          ) : (
+          ) : (() => {
+            const filteredUsers = users.filter((u) => {
+              if (isStudents && u.role !== 'student') return false;
+              if (!isStudents && u.role === 'student') return false;
+              if (branchFilter !== 'all' && (u.branch ?? 'المنشأة الجديدة') !== branchFilter) return false;
+              if (isStudents && modeFilter !== 'all') {
+                if (u.role !== 'student' || u.attendance_mode !== modeFilter) return false;
+              }
+              const q = searchQuery.trim().toLowerCase();
+              if (!q) return true;
+              const addr = [u.country, u.governorate, u.village].filter(Boolean).join(' ').toLowerCase();
+              return (
+                u.name.toLowerCase().includes(q) ||
+                (u.student_code ?? '').toLowerCase().includes(q) ||
+                (u.phone ?? '').toLowerCase().includes(q) ||
+                addr.includes(q)
+              );
+            });
+            const isSearching = searchQuery.trim().length > 0;
+            const visibleUsers = showAllUsers || isSearching ? filteredUsers : filteredUsers.slice(0, 2);
+
+            return (
+            <>
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-right">
                 <thead className="bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800">
                   <tr>
-                    <th className="py-3 px-4 font-bold">الكود</th>
+                    {isStudents && <th className="py-3 px-4 font-bold">الكود</th>}
                     <th className="py-3 px-4 font-bold">الاسم</th>
-                    <th className="py-3 px-4 font-bold">الهاتف / البريد</th>
+                    <th className="py-3 px-4 font-bold">العنوان</th>
+                    {isStudents && <th className="py-3 px-4 font-bold">اللوح الحالي</th>}
                     <th className="py-3 px-4 font-bold">الدور</th>
-                    <th className="py-3 px-4 font-bold">الفصل / الحضور</th>
-                    <th className="py-3 px-4 font-bold">الرسوم</th>
+                    {isStudents && <th className="py-3 px-4 font-bold">الفصل / النوع</th>}
+                    {isStudents && <th className="py-3 px-4 font-bold">المصروفات</th>}
                     <th className="py-3 px-4 font-bold">الحالة</th>
                     <th className="py-3 px-4 font-bold">إجراءات</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {users.map((u) => (
+                  {visibleUsers.map((u) => {
+                      const surahName =
+                        u.role === 'student' && u.current_surah
+                          ? surahs.find((s) => s.number === u.current_surah)?.name_ar ?? `سورة ${u.current_surah}`
+                          : '—';
+                      const addressText = [u.country, u.governorate, u.village].filter(Boolean).join(' - ') || '—';
+                      return (
                     <tr key={u.id}>
+                      {isStudents && (
                       <td className="py-3 px-4 font-mono text-xs font-bold text-[#065F46] dark:text-emerald-400">
-                        {u.student_code ?? '-'}
+                        {u.student_code ? (
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-1">
+                              <span>{u.student_code}</span>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await navigator.clipboard.writeText(u.student_code!);
+                                  showToast(`تم نسخ الكود: ${u.student_code}`);
+                                }}
+                                className="p-1 rounded hover:bg-emerald-100 dark:hover:bg-emerald-900 cursor-pointer"
+                                title="نسخ الكود لولي الأمر"
+                              >
+                                <Copy className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                            {u.family_code && (
+                              <div className="text-[10px] text-amber-700 dark:text-amber-400">
+                                عائلي: {u.family_code}
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          '-'
+                        )}
                       </td>
-                      <td className="py-3 px-4 font-bold">{u.name}</td>
-                      <td className="py-3 px-4 text-xs" dir="ltr">{u.phone || u.email || 'بدون هاتف'}</td>
+                      )}
+                      <td className="py-3 px-4 font-bold">
+                        <div>{u.name}</div>
+                        <div className="text-[11px] font-normal text-slate-400" dir="ltr">
+                          {u.phone || u.email || 'بدون هاتف'}
+                        </div>
+                      </td>
+                      <td className="py-3 px-4 text-xs text-slate-600 dark:text-slate-300">{addressText}</td>
+                      {isStudents && <td className="py-3 px-4 text-xs font-bold text-[#065F46] dark:text-emerald-400">{surahName}</td>}
                       <td className="py-3 px-4">
                         <Badge variant={u.role === 'admin' ? 'gold' : u.role === 'teacher' ? 'blue' : 'emerald'}>
-                          {u.role === 'admin' ? 'مدير' : u.role === 'teacher' ? 'معلم' : 'طالب'}
+                          {u.role === 'admin' ? 'مدير' : u.role === 'teacher' ? 'معلم' : u.role === 'parent' ? 'ولي أمر' : 'طالب'}
                         </Badge>
+                        <div className="mt-1">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const nextBranch = (u.branch ?? 'المنشأة الجديدة') === 'تاج العجم' ? 'المنشأة الجديدة' : 'تاج العجم';
+                              await adminApi.updateUser(u.id, { branch: nextBranch });
+                              setUsers((prev) => prev.map((x) => (x.id === u.id ? { ...x, branch: nextBranch } : x)));
+                              showToast(`تم تغيير الفرع إلى: ${nextBranch}`);
+                            }}
+                            className="cursor-pointer"
+                            title="اضغط لتغيير الفرع"
+                          >
+                            <Badge variant={u.branch === 'تاج العجم' ? 'gold' : 'slate'}>
+                              {u.branch ?? 'المنشأة الجديدة'}
+                            </Badge>
+                          </button>
+                        </div>
+                        {u.role === 'teacher' && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await adminApi.updateUser(u.id, { can_collect_fees: u.can_collect_fees !== 1 });
+                              showToast(u.can_collect_fees === 1 ? 'تم سحب صلاحية الخزنة' : 'تم منح صلاحية الخزنة والتحصيل');
+                              load();
+                            }}
+                            className="block mt-1 cursor-pointer"
+                          >
+                            <Badge variant={u.can_collect_fees === 1 ? 'gold' : 'slate'}>
+                              {u.can_collect_fees === 1 ? 'مسؤول خزنة ✓' : 'منح صلاحية الخزنة'}
+                            </Badge>
+                          </button>
+                        )}
                       </td>
                       <td className="py-3 px-4 text-xs">
                         {u.role === 'student' ? (
@@ -441,12 +626,52 @@ export function AdminUsersPage() {
                         </div>
                       </td>
                     </tr>
-                  ))}
-                </tbody>
+                      );
+                    })}
+                    </tbody>
               </table>
             </div>
-          )}
+            {!isSearching && filteredUsers.length > 2 && (
+              <div className="p-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs bg-slate-50/60 dark:bg-slate-900/40">
+                <span className="text-slate-500">
+                  عرض {visibleUsers.length} من أصل {filteredUsers.length}
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setShowAllUsers((v) => !v)}
+                >
+                  {showAllUsers ? 'إظهار أول 2 فقط' : `عرض الكل (${filteredUsers.length})`}
+                </Button>
+              </div>
+            )}
+            </>
+            );
+          })()}
         </Card>
+
+        {resets.length > 0 && (
+          <Card className="p-5 space-y-3">
+            <h2 className="font-extrabold text-base text-slate-900 dark:text-white">
+              طلبات استعادة كلمة السر (الأكواد المؤقتة)
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+              {resets.slice(0, 9).map((r) => (
+                <div key={r.id} className="p-3 rounded-xl border bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between gap-2">
+                  <div>
+                    <div className="font-bold">{r.user_name} ({r.role})</div>
+                    <div className="text-slate-500">{r.identifier}</div>
+                  </div>
+                  <div className="text-end">
+                    <div className="font-mono font-extrabold text-sm text-[#065F46] dark:text-emerald-400">{r.otp_code}</div>
+                    <Badge variant={r.status === 'pending' ? 'gold' : 'slate'}>{r.status}</Badge>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+        )}
       </div>
 
       {editingUser && (
@@ -458,9 +683,11 @@ export function AdminUsersPage() {
             name: editingUser.name,
             phone: editingUser.phone ?? '',
             parent_phone: editingUser.parent_phone ?? '',
+            family_code: editingUser.family_code ?? '',
             class_id: editingUser.class_id ?? null,
             current_surah: editingUser.current_surah ?? 114,
             attendance_mode: editingUser.attendance_mode ?? 'offline',
+            branch: editingUser.branch ?? 'المنشأة الجديدة',
             fee_type: editingUser.fee_type ?? 'paid',
             monthly_fee: editingUser.monthly_fee ?? 50,
             age: editingUser.age ?? null,
@@ -474,6 +701,7 @@ export function AdminUsersPage() {
             const payload: Record<string, unknown> = {
               name: data.name.trim(),
               phone: data.phone.trim(),
+              branch: data.branch ?? 'المنشأة الجديدة',
             };
             if (data.password && data.password.trim().length >= 6) {
               payload.password = data.password.trim();
@@ -481,6 +709,7 @@ export function AdminUsersPage() {
             if (editingUser.role === 'student') {
               Object.assign(payload, {
                 parent_phone: data.parent_phone.trim(),
+                family_code: data.family_code?.trim() || null,
                 class_id: data.class_id,
                 current_surah: data.current_surah,
                 attendance_mode: data.attendance_mode,
@@ -496,7 +725,12 @@ export function AdminUsersPage() {
             }
             await adminApi.updateUser(editingUser.id, payload);
             showToast('تم حفظ تعديلات البيانات بنجاح');
-            load();
+            await Promise.all([adminApi.listUsers(), adminApi.listClasses(), quranApi.listSurahs(), adminApi.listPasswordResets()]).then(([uRes, cRes, qRes, rRes]) => {
+              setUsers(uRes.users);
+              setClasses(cRes.classes);
+              setSurahs(qRes.surahs);
+              setResets(rRes.resets);
+            });
           }}
           onClose={() => setEditingUser(null)}
         />

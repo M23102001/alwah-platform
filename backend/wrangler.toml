@@ -11,13 +11,21 @@ enabled = true
 enabled = true
 
 [vars]
-ALLOWED_ORIGINS = "http://localhost:5173"
+ALLOWED_ORIGINS = "https://alwah.mohamedssibai44.workers.dev,http://localhost:5173"
 ENVIRONMENT = "production"
 
 [assets]
 directory = "../frontend/dist"
 not_found_handling = "single-page-application"
 run_worker_first = ["/api/*"]
+
+[[durable_objects.bindings]]
+name = "ROOM_HUB"
+class_name = "RoomHub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RoomHub"]
 
 # Set JWT_SECRET securely via Wrangler Secrets (NEVER hardcode in wrangler.toml):
 #   wrangler secret put JWT_SECRET
@@ -34,3 +42,6 @@ migrations_dir = "migrations"
 # [[r2_buckets]]
 # binding = "R2"
 # bucket_name = "alwah-media"
+
+[ai]
+binding = "AI"

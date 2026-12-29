@@ -4,6 +4,7 @@ import { useThemeAndLang } from '../hooks/useThemeAndLang';
 import type { GradingRules, RecitationGrade, SurahMeta } from '../types';
 import { QURAN_JUZ_LIST } from '../utils/quranJuz';
 import { MushafReader } from './MushafReader';
+import { SearchableAyahSelect } from './SearchableAyahSelect';
 import { SearchableSurahSelect } from './SearchableSurahSelect';
 import { Badge, Button, Select } from './ui';
 
@@ -632,41 +633,29 @@ export function SurahAyahSelector({
 
           {mode === 'ayahs' && (
             <>
-              <Select
+              <SearchableAyahSelect
                 label={isAr ? 'من آية' : 'From Ayah'}
                 disabled={!value.surah}
-                value={value.from ?? ''}
-                onChange={(e) => {
-                  const fromVal = Number(e.target.value) || 1;
+                numbers={ayahNumbers}
+                value={value.from}
+                prefix={isAr ? 'آية' : 'Ayah'}
+                onChange={(fromVal) =>
                   onChange({
                     ...value,
                     from: fromVal,
                     to: value.to && value.to < fromVal ? fromVal : value.to,
-                  });
-                }}
-              >
-                {ayahNumbers.map((n) => (
-                  <option key={n} value={n}>
-                    {isAr ? `آية ${n}` : `Ayah ${n}`}
-                  </option>
-                ))}
-              </Select>
+                  })
+                }
+              />
 
-              <Select
+              <SearchableAyahSelect
                 label={isAr ? 'إلى آية' : 'To Ayah'}
                 disabled={!value.surah}
-                value={value.to ?? ''}
-                onChange={(e) => {
-                  const toVal = Number(e.target.value) || (value.from ?? 1);
-                  onChange({ ...value, to: toVal });
-                }}
-              >
-                {toAyahNumbers.map((n) => (
-                  <option key={n} value={n}>
-                    {isAr ? `آية ${n}` : `Ayah ${n}`}
-                  </option>
-                ))}
-              </Select>
+                numbers={toAyahNumbers}
+                value={value.to}
+                prefix={isAr ? 'آية' : 'Ayah'}
+                onChange={(toVal) => onChange({ ...value, to: toVal })}
+              />
             </>
           )}
 
@@ -700,6 +689,35 @@ export function SurahAyahSelector({
             toAyah={value.to}
             surahs={surahs}
             onSurahChange={(nextS) => handleSurahChange(nextS)}
+            fullscreenFooter={
+              <div className="space-y-1.5" dir="rtl">
+                {renderErrorButtons()}
+                <div className="flex items-center justify-between text-[11px] font-bold text-[#065F46] dark:text-emerald-400">
+                  <span>
+                    {isAr
+                      ? `التقييم المقترح: ${gradeDisplayLabel(suggestedGrade, isAr)} (${scorePercent}%)`
+                      : `Suggested: ${gradeDisplayLabel(suggestedGrade, isAr)} (${scorePercent}%)`}
+                  </span>
+                  {onSaveSlot && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={savingSlot || !value.surah}
+                      onClick={() =>
+                        onSaveSlot({
+                          hifz: hifzErrors,
+                          tashkeel: tashkeelErrors,
+                          tajweed: tajweedErrors,
+                          score_pct: scorePercent,
+                        })
+                      }
+                    >
+                      {savingSlot ? (isAr ? 'جاري الحفظ...' : 'Saving...') : (isAr ? 'حفظ التقييم' : 'Save')}
+                    </Button>
+                  )}
+                </div>
+              </div>
+            }
           />
         </div>
       )}

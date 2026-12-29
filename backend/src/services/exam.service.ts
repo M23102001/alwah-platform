@@ -32,7 +32,9 @@ function pickRandomDistinct<T>(items: T[], count: number): T[] {
 export async function generateSurahExamQuestions(
   db: D1Database,
   surahNumber: number,
-  difficulty: ExamDifficulty
+  difficulty: ExamDifficulty,
+  fromAyah?: number,
+  toAyah?: number
 ): Promise<{
   surah_number: number;
   surah_name: string;
@@ -44,46 +46,53 @@ export async function generateSurahExamQuestions(
     throw new AppError('بيانات آيات السورة غير متوفرة', 404, 'SURAH_EMPTY');
   }
 
-  let selectedAyahs: AyahItem[] = [];
-  let wordLimit = 4;
+  const startNum = Math.max(1, fromAyah ?? 1);
+  const endNum = Math.min(surah.ayahs.length, toAyah ?? surah.ayahs.length);
+  const pool = surah.ayahs.filter((a) => a.numberInSurah >= startNum && a.numberInSurah <= endNum);
+  const activeAyahs = pool.length > 0 ? pool : surah.ayahs;
 
-  if (difficulty === 'easy') {
-    wordLimit = 4;
-    const halfEnd = Math.max(1, Math.ceil(surah.ayahs.length / 2));
-    const firstHalf = surah.ayahs.slice(0, halfEnd);
-    const shorterPool = [...firstHalf].sort((a, b) => a.text.length - b.text.length);
-    const candidatePool = shorterPool.slice(0, Math.max(4, Math.ceil(shorterPool.length * 0.75)));
-    selectedAyahs = pickRandomDistinct(candidatePool, 4);
-  } else if (difficulty === 'medium') {
-    wordLimit = 3;
-    const targetCount = Math.min(5, surah.ayahs.length);
-    const bucketSize = surah.ayahs.length / targetCount;
-    const picked: AyahItem[] = [];
-    for (let i = 0; i < targetCount; i++) {
-      const start = Math.floor(i * bucketSize);
-      const end = Math.max(start + 1, Math.floor((i + 1) * bucketSize));
-      const slice = surah.ayahs.slice(start, end);
-      if (slice.length > 0) {
-        const randIdx = Math.floor(Math.random() * slice.length);
-        picked.push(slice[randIdx]!);
-      }
+  const targetCount =
+    difficulty === 'easy'
+      ? Math.min(8, activeAyahs.length)
+      : difficulty === 'medium'
+      ? Math.min(12, activeAyahs.length)
+      : Math.min(15, activeAyahs.length);
+
+  const wordLimit = difficulty === 'easy' ? 4 : difficulty === 'medium' ? 3 : 2;
+  const spanAyahs = difficulty === 'easy' ? 3 : difficulty === 'medium' ? 5 : 8;
+
+  const bucketSize = activeAyahs.length / targetCount;
+  const pickedStartIndices: number[] = [];
+  for (let i = 0; i < targetCount; i++) {
+    const bStart = Math.floor(i * bucketSize);
+    const bEnd = Math.max(bStart + 1, Math.floor((i + 1) * bucketSize));
+    const idx = bStart + Math.floor(Math.random() * (bEnd - bStart));
+    if (!pickedStartIndices.includes(idx)) {
+      pickedStartIndices.push(idx);
     }
-    selectedAyahs = picked;
-  } else {
-    wordLimit = 2;
-    const longerPool = [...surah.ayahs]
-      .sort((a, b) => b.text.length - a.text.length)
-      .slice(0, Math.max(7, Math.ceil(surah.ayahs.length * 0.6)));
-    selectedAyahs = pickRandomDistinct(longerPool, 7);
   }
+  pickedStartIndices.sort((a, b) => a - b);
 
-  selectedAyahs.sort((a, b) => a.numberInSurah - b.numberInSurah);
+  const questions: GeneratedExamQuestion[] = pickedStartIndices.map((idx) => {
+    const startAyah = activeAyahs[idx]!;
+    const endIdx = Math.min(activeAyahs.length - 1, idx + spanAyahs - 1);
+    const endAyah = activeAyahs[endIdx]!;
+    const passageText = activeAyahs
+      .slice(idx, endIdx + 1)
+      .map((a) => `${a.text} ﴿${a.numberInSurah}﴾`)
+      .join(' ');
 
-  const questions: GeneratedExamQuestion[] = selectedAyahs.map((ayah) => ({
-    ayah_number: ayah.numberInSurah,
-    prompt_text: firstNWords(ayah.text, wordLimit),
-    full_ayah: ayah.text,
-  }));
+    const rangeNote =
+      endAyah.numberInSurah > startAyah.numberInSurah
+        ? `أكمل من آية ${startAyah.numberInSurah} إلى آية ${endAyah.numberInSurah}: `
+        : `أكمل آية ${startAyah.numberInSurah}: `;
+
+    return {
+      ayah_number: startAyah.numberInSurah,
+      prompt_text: `${rangeNote}${firstNWords(startAyah.text, wordLimit)}`,
+      full_ayah: passageText,
+    };
+  });
 
   return {
     surah_number: surah.number,
@@ -382,6 +391,29 @@ export async function submitPlacementExam(
     levelLabel = 'مستوى متقدم — حفظ متقن! يمكنك المتابعة من نفس السورة';
   } else if (score >= 60) {
     levelLabel = 'مستوى متوسط — يُنصح بمراجعة سريعة لبعض السور السابقة';
+  }
+
+  const studentInfo = await db
+    .prepare(
+      `SELECT u.name, s.student_code
+       FROM users u
+       JOIN students s ON s.user_id = u.id
+       WHERE u.id = ?`
+    )
+    .bind(userId)
+    .first<{ name: string; student_code: string }>();
+
+  if (studentInfo) {
+    await db
+      .prepare(
+        `INSERT INTO admin_notifications (type, title, message)
+         VALUES ('placement_exam', ?, ?)`
+      )
+      .bind(
+        `نتيجة اختبار تحديد المستوى: ${studentInfo.name} (${studentInfo.student_code})`,
+        `النتيجة: ${score}% (${correctCount}/${total}) — من سورة الناس إلى سورة رقم ${params.from_surah} — ${levelLabel}`
+      )
+      .run();
   }
 
   return {

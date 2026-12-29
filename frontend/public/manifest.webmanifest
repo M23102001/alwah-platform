@@ -1,21 +1,33 @@
 {
-  "name": "أكاديمية أَلْوَاح | لتحفيظ القرآن الكريم",
+  "name": "أكاديمية أَلْوَاح | الجمعية الشرعية",
   "short_name": "أكاديمية ألواح",
-  "description": "منصة أَلْوَاح المتكاملة لتحفيظ القرآن الكريم ومتابعة التسميع والاختبارات والحلقات أونلاين",
+  "description": "أكاديمية أَلْوَاح — الجمعية الشرعية | رحلة علم تبدأ من الجذور وتستمر بلا حدود",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#F8FAFC",
-  "theme_color": "#065F46",
+  "background_color": "#040D0A",
+  "theme_color": "#064E3B",
   "lang": "ar",
   "dir": "rtl",
   "icons": [
     {
-      "src": "/favicon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "src": "/logo-alwah-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/logo-alwah-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/logo-alwah-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

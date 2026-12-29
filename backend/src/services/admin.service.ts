@@ -2,7 +2,7 @@ import { hashPassword } from '../utils/crypto';
 import { AppError } from '../utils/response';
 
 export async function getAdminKpis(db: D1Database, monthPrefix: string) {
-  const [studentsCount, classesCount, staffCount, incomeRow, expenseRow] = await Promise.all([
+  const [studentsCount, classesCount, staffCount, incomeRow, expenseRow, tuitionRow] = await Promise.all([
     db.prepare("SELECT COUNT(*) AS cnt FROM students WHERE status = 'active'").first<{ cnt: number }>(),
     db.prepare('SELECT COUNT(*) AS cnt FROM classes').first<{ cnt: number }>(),
     db.prepare("SELECT COUNT(*) AS cnt FROM users WHERE role IN ('admin', 'teacher') AND is_active = 1").first<{ cnt: number }>(),
@@ -14,10 +14,22 @@ export async function getAdminKpis(db: D1Database, monthPrefix: string) {
       .prepare("SELECT COALESCE(SUM(amount), 0) AS total FROM finances WHERE type = 'expense' AND date LIKE ?")
       .bind(`${monthPrefix}%`)
       .first<{ total: number }>(),
+    db
+      .prepare(
+        `SELECT
+           COALESCE(SUM(CASE WHEN s.fee_type = 'paid' THEN s.monthly_fee ELSE 0 END), 0) AS expected_tuition,
+           SUM(CASE WHEN s.fee_type = 'paid' THEN 1 ELSE 0 END) AS paid_students_count,
+           SUM(CASE WHEN s.fee_type = 'exempt' THEN 1 ELSE 0 END) AS exempt_students_count
+         FROM students s
+         JOIN users u ON u.id = s.user_id
+         WHERE s.status = 'active' AND u.is_active = 1`
+      )
+      .first<{ expected_tuition: number; paid_students_count: number; exempt_students_count: number }>(),
   ]);
 
   const monthlyIncome = incomeRow?.total ?? 0;
   const monthlyExpenses = expenseRow?.total ?? 0;
+  const expectedTuition = tuitionRow?.expected_tuition ?? 0;
 
   return {
     total_students: studentsCount?.cnt ?? 0,
@@ -26,6 +38,10 @@ export async function getAdminKpis(db: D1Database, monthPrefix: string) {
     monthly_income: monthlyIncome,
     monthly_expenses: monthlyExpenses,
     net_balance: monthlyIncome - monthlyExpenses,
+    expected_tuition: expectedTuition,
+    remaining_tuition: Math.max(0, expectedTuition - monthlyIncome),
+    paid_students_count: tuitionRow?.paid_students_count ?? 0,
+    exempt_students_count: tuitionRow?.exempt_students_count ?? 0,
   };
 }
 
@@ -33,8 +49,8 @@ export async function listUsersAdmin(db: D1Database, role?: string) {
   if (role && ['admin', 'teacher', 'student'].includes(role)) {
     const res = await db
       .prepare(
-        `SELECT u.id, u.name, u.phone, u.email, u.role, u.is_active, u.created_at,
-                s.id AS student_id, s.student_code, s.class_id, s.parent_phone, s.current_surah, s.status AS student_status,
+        `SELECT u.id, u.name, u.phone, u.email, u.role, u.branch, u.is_active, u.can_collect_fees, u.created_at,
+                s.id AS student_id, s.student_code, s.family_code, s.class_id, s.parent_phone, s.current_surah, s.status AS student_status,
                 s.attendance_mode, s.fee_type, s.monthly_fee,
                 s.age, s.education_stage, s.education_type, s.country, s.governorate, s.village,
                 c.name AS class_name
@@ -51,9 +67,10 @@ export async function listUsersAdmin(db: D1Database, role?: string) {
 
   const res = await db
     .prepare(
-      `SELECT u.id, u.name, u.phone, u.email, u.role, u.is_active, u.created_at,
-              s.id AS student_id, s.student_code, s.class_id, s.parent_phone, s.current_surah, s.status AS student_status,
+      `SELECT u.id, u.name, u.phone, u.email, u.role, u.branch, u.is_active, u.can_collect_fees, u.created_at,
+              s.id AS student_id, s.student_code, s.family_code, s.class_id, s.parent_phone, s.current_surah, s.status AS student_status,
               s.attendance_mode, s.fee_type, s.monthly_fee,
+              s.age, s.education_stage, s.education_type, s.country, s.governorate, s.village,
               c.name AS class_name
        FROM users u
        LEFT JOIN students s ON s.user_id = u.id
@@ -71,7 +88,9 @@ export async function createUserAdmin(
     phone?: string;
     password?: string;
     role: 'admin' | 'teacher' | 'student';
+    branch?: 'المنشأة الجديدة' | 'تاج العجم';
     class_id?: number | null;
+    family_code?: string | null;
     student_code?: string;
     parent_phone?: string;
     current_surah?: number;
@@ -94,7 +113,7 @@ export async function createUserAdmin(
     throw new AppError('كلمة المرور مطلوبة (6 أحرف على الأقل)', 400, 'PASSWORD_REQUIRED');
   }
 
-  if (cleanPhone) {
+  if (cleanPhone && input.role !== 'student') {
     const existing = await db
       .prepare('SELECT id FROM users WHERE phone = ?')
       .bind(cleanPhone)
@@ -104,11 +123,12 @@ export async function createUserAdmin(
     }
   }
 
+  const branch = input.branch ?? 'المنشأة الجديدة';
   const rawPassword = input.password?.trim() || '123456';
   const passwordHash = await hashPassword(rawPassword);
   const userInsert = await db
-    .prepare('INSERT INTO users (name, phone, password_hash, role, is_active) VALUES (?, ?, ?, ?, 1)')
-    .bind(input.name, cleanPhone, passwordHash, input.role)
+    .prepare('INSERT INTO users (name, phone, password_hash, role, branch, is_active) VALUES (?, ?, ?, ?, ?, 1)')
+    .bind(input.name, cleanPhone, passwordHash, input.role, branch)
     .run();
 
   const userId = userInsert.meta.last_row_id;
@@ -122,8 +142,8 @@ export async function createUserAdmin(
 
     await db
       .prepare(
-        `INSERT INTO students (user_id, class_id, student_code, phone, parent_phone, current_surah, status, attendance_mode, fee_type, monthly_fee)
-         VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)`
+        `INSERT INTO students (user_id, class_id, student_code, phone, parent_phone, current_surah, status, attendance_mode, branch, fee_type, monthly_fee, education_stage)
+         VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?)`
       )
       .bind(
         userId,
@@ -133,8 +153,10 @@ export async function createUserAdmin(
         input.parent_phone?.trim() || cleanPhone || '',
         input.current_surah ?? 114,
         mode,
+        branch,
         feeType,
-        feeAmount
+        feeAmount,
+        input.education_stage?.trim() || null
       )
       .run();
 
@@ -149,11 +171,14 @@ export async function bulkCreateStudentsAdmin(
   input: {
     names: string[];
     class_id?: number | null;
+    family_code?: string | null;
     attendance_mode: 'online' | 'offline';
+    branch?: 'المنشأة الجديدة' | 'تاج العجم';
     fee_type: 'paid' | 'exempt';
     monthly_fee?: number;
   }
 ) {
+  const branch = input.branch ?? 'المنشأة الجديدة';
   const defaultPasswordHash = await hashPassword('123456');
     const feeAmount =
     input.fee_type === 'exempt'
@@ -164,18 +189,18 @@ export async function bulkCreateStudentsAdmin(
 
   for (const name of input.names) {
     const userInsert = await db
-      .prepare('INSERT INTO users (name, phone, password_hash, role, is_active) VALUES (?, NULL, ?, ?, 1)')
-      .bind(name, defaultPasswordHash, 'student')
+      .prepare('INSERT INTO users (name, phone, password_hash, role, branch, is_active) VALUES (?, NULL, ?, ?, ?, 1)')
+      .bind(name, defaultPasswordHash, 'student', branch)
       .run();
     const userId = Number(userInsert.meta.last_row_id);
     const code = `ALW-${1000 + userId}`;
 
     await db
       .prepare(
-        `INSERT INTO students (user_id, class_id, student_code, phone, parent_phone, current_surah, status, attendance_mode, fee_type, monthly_fee)
-         VALUES (?, ?, ?, '', '', 114, 'active', ?, ?, ?)`
+        `INSERT INTO students (user_id, class_id, student_code, phone, parent_phone, current_surah, status, attendance_mode, branch, fee_type, monthly_fee)
+         VALUES (?, ?, ?, '', '', 114, 'active', ?, ?, ?, ?)`
       )
-      .bind(userId, input.class_id ?? null, code, input.attendance_mode, input.fee_type, feeAmount)
+      .bind(userId, input.class_id ?? null, code, input.attendance_mode, branch, input.fee_type, feeAmount)
       .run();
 
     created.push({ id: userId, name, student_code: code });
@@ -192,7 +217,10 @@ export async function updateUserAdmin(
     phone?: string;
     password?: string;
     is_active?: boolean;
+    can_collect_fees?: boolean;
+    branch?: 'المنشأة الجديدة' | 'تاج العجم';
     class_id?: number | null;
+    family_code?: string | null;
     parent_phone?: string;
     current_surah?: number;
     status?: 'active' | 'inactive' | 'graduated';
@@ -234,8 +262,23 @@ export async function updateUserAdmin(
       .bind(input.is_active ? 1 : 0, userId)
       .run();
   }
+  if (input.can_collect_fees !== undefined) {
+    await db
+      .prepare('UPDATE users SET can_collect_fees = ? WHERE id = ?')
+      .bind(input.can_collect_fees ? 1 : 0, userId)
+      .run();
+  }
+  if (input.branch !== undefined) {
+    await db.prepare('UPDATE users SET branch = ? WHERE id = ?').bind(input.branch, userId).run();
+    if (user.role === 'student') {
+      await db.prepare('UPDATE students SET branch = ? WHERE user_id = ?').bind(input.branch, userId).run();
+    }
+  }
 
   if (user.role === 'student') {
+    if (input.family_code !== undefined) {
+      await db.prepare('UPDATE students SET family_code = ? WHERE user_id = ?').bind(input.family_code || null, userId).run();
+    }
     if (input.class_id !== undefined) {
       await db.prepare('UPDATE students SET class_id = ? WHERE user_id = ?').bind(input.class_id, userId).run();
     }
@@ -365,13 +408,14 @@ export async function listFinancesAdmin(db: D1Database, month?: string, type?: s
 export async function createFinanceAdmin(
   db: D1Database,
   createdBy: number,
-  input: { type: 'income' | 'expense'; category: string; amount: number; description?: string; date: string }
+  input: { type: 'income' | 'expense'; category: string; amount: number; description?: string; date: string; branch?: 'المنشأة الجديدة' | 'تاج العجم' }
 ) {
+  const branch = input.branch ?? 'المنشأة الجديدة';
   const res = await db
     .prepare(
-      'INSERT INTO finances (type, category, amount, description, date, created_by) VALUES (?, ?, ?, ?, ?, ?)'
+      'INSERT INTO finances (type, category, amount, description, date, branch, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)'
     )
-    .bind(input.type, input.category, input.amount, input.description ?? null, input.date, createdBy)
+    .bind(input.type, input.category, input.amount, input.description ?? null, input.date, branch, createdBy)
     .run();
   return { id: res.meta.last_row_id };
 }
@@ -455,52 +499,97 @@ const RANK_GRADE_SCORE: Record<string, number> = {
   'ضعيف (إعادة)': 40,
 };
 
-export async function getMonthlyStudentRankingsAdmin(db: D1Database, monthPrefix: string) {
-  const studentsRes = await db
-    .prepare(
-      `SELECT s.id AS student_id, u.name, s.student_code, s.attendance_mode, s.fee_type, s.monthly_fee,
-              c.name AS class_name, qs.name_ar AS current_surah_name
-       FROM students s
-       JOIN users u ON u.id = s.user_id
-       LEFT JOIN classes c ON c.id = s.class_id
-       LEFT JOIN quran_surahs qs ON qs.number = s.current_surah
-       WHERE u.is_active = 1`
-    )
-    .all<{
+function resolveDateRange(monthPrefix: string, opts?: { fromDate?: string; toDate?: string }) {
+  const from = opts?.fromDate?.trim() || `${monthPrefix}-01`;
+  const to = opts?.toDate?.trim() || `${monthPrefix}-31`;
+  const d1 = new Date(`${from}T00:00:00Z`);
+  const d2 = new Date(`${to}T00:00:00Z`);
+  let workingDays = 22;
+  if (!Number.isNaN(d1.getTime()) && !Number.isNaN(d2.getTime()) && d2 >= d1) {
+    let count = 0;
+    const cur = new Date(d1);
+    while (cur <= d2 && count < 366) {
+      const day = cur.getUTCDay();
+      if (day !== 4 && day !== 5) count++; // Exclude Thu & Fri
+      cur.setUTCDate(cur.getUTCDate() + 1);
+    }
+    workingDays = Math.max(1, count);
+  }
+  return { from, to, workingDays };
+}
+
+export async function getMonthlyStudentRankingsAdmin(
+  db: D1Database,
+  monthPrefix: string,
+  opts?: { fromDate?: string; toDate?: string; mode?: 'all' | 'online' | 'offline'; studentId?: number }
+) {
+  const { from, to, workingDays } = resolveDateRange(monthPrefix, opts);
+  const conditions = ['u.is_active = 1'];
+  const binds: Array<string | number> = [];
+
+  if (opts?.mode === 'online' || opts?.mode === 'offline') {
+    conditions.push('s.attendance_mode = ?');
+    binds.push(opts.mode);
+  }
+  if (opts?.studentId && Number.isInteger(opts.studentId) && opts.studentId > 0) {
+    conditions.push('s.id = ?');
+    binds.push(opts.studentId);
+  }
+
+  const studentsStmt = db.prepare(
+    `SELECT s.id AS student_id, u.name, s.student_code, s.attendance_mode, s.fee_type, s.monthly_fee,
+            s.country, s.governorate, s.village,
+            c.name AS class_name, qs.name_ar AS current_surah_name
+     FROM students s
+     JOIN users u ON u.id = s.user_id
+     LEFT JOIN classes c ON c.id = s.class_id
+     LEFT JOIN quran_surahs qs ON qs.number = s.current_surah
+     WHERE ${conditions.join(' AND ')}`
+  );
+  const studentsRes = (
+    binds.length > 0 ? await studentsStmt.bind(...binds).all() : await studentsStmt.all()
+  ) as {
+    results: Array<{
       student_id: number;
       name: string;
       student_code: string;
       attendance_mode: 'online' | 'offline';
       fee_type: 'paid' | 'exempt';
       monthly_fee: number;
+      country: string | null;
+      governorate: string | null;
+      village: string | null;
       class_name: string | null;
       current_surah_name: string | null;
-    }>();
+    }>;
+  };
 
   const recitationsRes = await db
     .prepare(
-      `SELECT student_id, lawh_grade
+      `SELECT student_id, lawh_grade, date
        FROM daily_recitations
-       WHERE date LIKE ?`
+       WHERE date >= ? AND date <= ?`
     )
-    .bind(`${monthPrefix}%`)
-    .all<{ student_id: number; lawh_grade: string }>();
+    .bind(from, to)
+    .all<{ student_id: number; lawh_grade: string; date: string }>();
 
   const examsRes = await db
     .prepare(
       `SELECT student_id, COUNT(*) AS passed_count
        FROM surah_exams
-       WHERE passed = 1 AND created_at LIKE ?
+       WHERE passed = 1 AND substr(created_at, 1, 10) >= ? AND substr(created_at, 1, 10) <= ?
        GROUP BY student_id`
     )
-    .bind(`${monthPrefix}%`)
+    .bind(from, to)
     .all<{ student_id: number; passed_count: number }>();
 
-  const recMap = new Map<number, string[]>();
+  const recMap = new Map<number, { grades: string[]; dates: Set<string>; lastDate: string | null }>();
   for (const r of recitationsRes.results) {
-    const list = recMap.get(r.student_id) ?? [];
-    list.push(r.lawh_grade);
-    recMap.set(r.student_id, list);
+    const entry = recMap.get(r.student_id) ?? { grades: [], dates: new Set<string>(), lastDate: null };
+    entry.grades.push(r.lawh_grade);
+    entry.dates.add(r.date);
+    if (!entry.lastDate || r.date > entry.lastDate) entry.lastDate = r.date;
+    recMap.set(r.student_id, entry);
   }
 
   const examMap = new Map<number, number>();
@@ -509,7 +598,11 @@ export async function getMonthlyStudentRankingsAdmin(db: D1Database, monthPrefix
   }
 
   const ranked = studentsRes.results.map((st) => {
-    const grades = recMap.get(st.student_id) ?? [];
+    const rec = recMap.get(st.student_id);
+    const grades = rec?.grades ?? [];
+    const presentDays = rec?.dates.size ?? 0;
+    const absentDays = Math.max(0, workingDays - presentDays);
+    const attendanceRate = Math.min(100, Math.round((presentDays / workingDays) * 100));
     const examsPassed = examMap.get(st.student_id) ?? 0;
     const avgScore =
       grades.length > 0
@@ -521,6 +614,10 @@ export async function getMonthlyStudentRankingsAdmin(db: D1Database, monthPrefix
     return {
       ...st,
       recitations_count: grades.length,
+      present_days: presentDays,
+      absent_days: absentDays,
+      attendance_rate: attendanceRate,
+      last_recitation_date: rec?.lastDate ?? null,
       average_score: avgScore,
       exams_passed: examsPassed,
       total_points: totalPoints,
@@ -538,6 +635,124 @@ export async function getMonthlyStudentRankingsAdmin(db: D1Database, monthPrefix
     rank: idx + 1,
     ...item,
   }));
+}
+
+export async function getTeacherAttendanceReportAdmin(
+  db: D1Database,
+  monthPrefix: string,
+  opts?: { fromDate?: string; toDate?: string; teacherId?: number }
+) {
+  const { from, to, workingDays } = resolveDateRange(monthPrefix, opts);
+  const conditions = ["role IN ('teacher', 'admin')", 'is_active = 1'];
+  const binds: Array<string | number> = [];
+  if (opts?.teacherId && Number.isInteger(opts.teacherId) && opts.teacherId > 0) {
+    conditions.push('id = ?');
+    binds.push(opts.teacherId);
+  }
+
+  const teachersStmt = db.prepare(
+    `SELECT id AS teacher_id, name, phone, role
+     FROM users
+     WHERE ${conditions.join(' AND ')}
+     ORDER BY name ASC`
+  );
+  const teachersRes = (
+    binds.length > 0 ? await teachersStmt.bind(...binds).all() : await teachersStmt.all()
+  ) as { results: Array<{ teacher_id: number; name: string; phone: string | null; role: string }> };
+
+  const recsRes = await db
+    .prepare(
+      `SELECT teacher_id, date, student_id
+       FROM daily_recitations
+       WHERE teacher_id IS NOT NULL AND date >= ? AND date <= ?`
+    )
+    .bind(from, to)
+    .all<{ teacher_id: number; date: string; student_id: number }>();
+
+  const statsMap = new Map<
+    number,
+    { dates: Set<string>; students: Set<number>; recitationsCount: number; lastDate: string | null }
+  >();
+  for (const r of recsRes.results) {
+    const entry = statsMap.get(r.teacher_id) ?? {
+      dates: new Set<string>(),
+      students: new Set<number>(),
+      recitationsCount: 0,
+      lastDate: null,
+    };
+    entry.dates.add(r.date);
+    entry.students.add(r.student_id);
+    entry.recitationsCount++;
+    if (!entry.lastDate || r.date > entry.lastDate) entry.lastDate = r.date;
+    statsMap.set(r.teacher_id, entry);
+  }
+
+  return teachersRes.results.map((t) => {
+    const st = statsMap.get(t.teacher_id);
+    const presentDays = st?.dates.size ?? 0;
+    const absentDays = Math.max(0, workingDays - presentDays);
+    const attendanceRate = Math.min(100, Math.round((presentDays / workingDays) * 100));
+    return {
+      ...t,
+      present_days: presentDays,
+      absent_days: absentDays,
+      working_days: workingDays,
+      attendance_rate: attendanceRate,
+      recitations_logged: st?.recitationsCount ?? 0,
+      students_taught: st?.students.size ?? 0,
+      last_active_date: st?.lastDate ?? null,
+    };
+  });
+}
+
+export async function getFinancialReportAdmin(
+  db: D1Database,
+  monthPrefix: string,
+  opts?: { fromDate?: string; toDate?: string }
+) {
+  const { from, to } = resolveDateRange(monthPrefix, opts);
+  const rowsRes = await db
+    .prepare(
+      `SELECT id, type, category, amount, description, date, created_at
+       FROM finances
+       WHERE date >= ? AND date <= ?
+       ORDER BY date DESC, id DESC`
+    )
+    .bind(from, to)
+    .all<{
+      id: number;
+      type: 'income' | 'expense';
+      category: string;
+      amount: number;
+      description: string | null;
+      date: string;
+      created_at: string;
+    }>();
+
+  const incomeRows = rowsRes.results.filter((r) => r.type === 'income');
+  const expenseRows = rowsRes.results.filter((r) => r.type === 'expense');
+  const totalIncome = incomeRows.reduce((s, r) => s + Number(r.amount || 0), 0);
+  const totalExpenses = expenseRows.reduce((s, r) => s + Number(r.amount || 0), 0);
+
+  const dailyMap = new Map<string, { date: string; income: number; expense: number; net: number }>();
+  for (const r of rowsRes.results) {
+    const cur = dailyMap.get(r.date) ?? { date: r.date, income: 0, expense: 0, net: 0 };
+    if (r.type === 'income') cur.income += Number(r.amount || 0);
+    else cur.expense += Number(r.amount || 0);
+    cur.net = cur.income - cur.expense;
+    dailyMap.set(r.date, cur);
+  }
+
+  return {
+    from,
+    to,
+    total_income: totalIncome,
+    total_expenses: totalExpenses,
+    net_balance: totalIncome - totalExpenses,
+    income_rows: incomeRows,
+    expense_rows: expenseRows,
+    daily_summary: Array.from(dailyMap.values()).sort((a, b) => (a.date < b.date ? 1 : -1)),
+  };
 }
 
 export interface GradingRules {
@@ -581,4 +796,110 @@ export async function updateGradingRules(db: D1Database, rules: GradingRules): P
     .bind(JSON.stringify(rules))
     .run();
   return rules;
+}
+
+export async function listPasswordResetsAdmin(db: D1Database) {
+  const res = await db
+    .prepare(
+      `SELECT pr.*, u.name AS user_name, u.phone AS user_phone, u.email AS user_email
+       FROM password_reset_requests pr
+       JOIN users u ON u.id = pr.user_id
+       ORDER BY pr.id DESC
+       LIMIT 30`
+    )
+    .all();
+  return res.results;
+}
+
+export async function listTeacherAttendanceAdmin(db: D1Database, date: string) {
+  const [teachersRes, recordsRes] = await Promise.all([
+    db
+      .prepare("SELECT id AS teacher_id, name, phone, role FROM users WHERE role IN ('teacher', 'admin') AND is_active = 1 ORDER BY name ASC")
+      .all<{ teacher_id: number; name: string; phone: string | null; role: string }>(),
+    db
+      .prepare('SELECT * FROM teacher_attendance WHERE date = ?')
+      .bind(date)
+      .all<{
+        id: number;
+        teacher_id: number;
+        date: string;
+        check_in_time: string | null;
+        check_out_time: string | null;
+        status: 'present' | 'absent' | 'excused';
+        notes: string;
+      }>(),
+  ]);
+
+  const map = new Map(recordsRes.results.map((r) => [r.teacher_id, r]));
+  return teachersRes.results.map((t) => {
+    const rec = map.get(t.teacher_id);
+    return {
+      ...t,
+      date,
+      check_in_time: rec?.check_in_time ?? null,
+      check_out_time: rec?.check_out_time ?? null,
+      status: rec?.status ?? null,
+      notes: rec?.notes ?? '',
+    };
+  });
+}
+
+export async function upsertTeacherAttendanceAdmin(
+  db: D1Database,
+  input: {
+    teacher_id: number;
+    date: string;
+    check_in_time?: string | null;
+    check_out_time?: string | null;
+    status: 'present' | 'absent' | 'excused';
+    notes?: string;
+  }
+) {
+  await db
+    .prepare(
+      `INSERT INTO teacher_attendance (teacher_id, date, check_in_time, check_out_time, status, notes)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(teacher_id, date) DO UPDATE SET
+         check_in_time = COALESCE(excluded.check_in_time, teacher_attendance.check_in_time),
+         check_out_time = COALESCE(excluded.check_out_time, teacher_attendance.check_out_time),
+         status = excluded.status,
+         notes = excluded.notes`
+    )
+    .bind(
+      input.teacher_id,
+      input.date,
+      input.check_in_time ?? null,
+      input.check_out_time ?? null,
+      input.status,
+      input.notes ?? ''
+    )
+    .run();
+  return db
+    .prepare('SELECT * FROM teacher_attendance WHERE teacher_id = ? AND date = ?')
+    .bind(input.teacher_id, input.date)
+    .first();
+}
+
+export async function listAdminNotifications(db: D1Database) {
+  const [rows, unreadRow] = await Promise.all([
+    db
+      .prepare('SELECT * FROM admin_notifications ORDER BY id DESC LIMIT 40')
+      .all<{ id: number; type: string; title: string; message: string; is_read: number; created_at: string }>(),
+    db
+      .prepare('SELECT COUNT(*) AS cnt FROM admin_notifications WHERE is_read = 0')
+      .first<{ cnt: number }>(),
+  ]);
+  return {
+    notifications: rows.results,
+    unread_count: unreadRow?.cnt ?? 0,
+  };
+}
+
+export async function markAdminNotificationsRead(db: D1Database, id?: number) {
+  if (id && Number.isInteger(id) && id > 0) {
+    await db.prepare('UPDATE admin_notifications SET is_read = 1 WHERE id = ?').bind(id).run();
+  } else {
+    await db.prepare('UPDATE admin_notifications SET is_read = 1 WHERE is_read = 0').run();
+  }
+  return { updated: true };
 }

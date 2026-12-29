@@ -14,4 +14,9 @@ export const sessionApi = {
       method: 'PATCH',
       body: JSON.stringify({ is_active }),
     }),
+  inviteStudents: (slug: string, student_ids: number[]) =>
+    apiRequest<{ invited: number }>(`/api/sessions/${slug}/invite`, {
+      method: 'POST',
+      body: JSON.stringify({ student_ids }),
+    }),
 };

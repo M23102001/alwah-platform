@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Award, Check, HelpCircle, X } from 'lucide-react';
 import { useToast } from '../hooks/useToast';
+import { quranApi } from '../services/quran.api';
 import { teacherApi } from '../services/teacher.api';
-import type { ExamDifficulty, ExamQuestion, QuestionResult } from '../types';
+import type { ExamDifficulty, ExamQuestion, QuestionResult, SurahMeta } from '../types';
 import { Badge, Button, Card } from './ui';
 
 export function SurahExamModal({
@@ -21,18 +22,25 @@ export function SurahExamModal({
   onSaved: () => void;
 }) {
   const { showToast } = useToast();
+  const [surahs, setSurahs] = useState<SurahMeta[]>([]);
+  const [activeSurahNumber, setActiveSurahNumber] = useState<number>(surahNumber);
+  const [activeSurahName, setActiveSurahName] = useState<string>(surahName);
   const [difficulty, setDifficulty] = useState<ExamDifficulty>('medium');
   const [questions, setQuestions] = useState<ExamQuestion[]>([]);
   const [answers, setAnswers] = useState<Record<number, QuestionResult>>({});
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
+  useEffect(() => {
+    quranApi.listSurahs().then((r) => setSurahs(r.surahs)).catch(() => {});
+  }, []);
+
   const handleGenerate = async () => {
     setLoading(true);
     try {
       const res = await teacherApi.generateExam({
         student_id: studentId,
-        surah_number: surahNumber,
+        surah_number: activeSurahNumber,
         difficulty,
       });
       setQuestions(res.questions);
@@ -58,7 +66,7 @@ export function SurahExamModal({
       }));
       const res = await teacherApi.submitExam({
         student_id: studentId,
-        surah_number: surahNumber,
+        surah_number: activeSurahNumber,
         difficulty,
         questions: graded,
       });
@@ -84,7 +92,7 @@ export function SurahExamModal({
               <Award className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-bold text-lg text-slate-900">اختبار سورة {surahName}</h3>
+              <h3 className="font-bold text-lg text-slate-900">اختبار سورة {activeSurahName}</h3>
               <p className="text-xs text-slate-500">الطالب: {studentName}</p>
             </div>
           </div>
@@ -92,6 +100,28 @@ export function SurahExamModal({
             <X className="w-5 h-5" />
           </button>
         </div>
+
+        {surahs.length > 0 && (
+          <div className="space-y-1">
+            <label className="block text-sm font-semibold text-slate-700">اختر السورة للاختبار (اللوح أو الماضي أو أي سورة)</label>
+            <select
+              value={activeSurahNumber}
+              onChange={(e) => {
+                const num = Number(e.target.value);
+                setActiveSurahNumber(num);
+                setActiveSurahName(surahs.find((s) => s.number === num)?.name_ar ?? `سورة ${num}`);
+                setQuestions([]);
+              }}
+              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold text-slate-900"
+            >
+              {surahs.map((s) => (
+                <option key={s.number} value={s.number}>
+                  {s.number}. {s.name_ar}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
 
         <div className="space-y-2">
           <label className="block text-sm font-semibold text-slate-700">اختر مستوى الصعوبة</label>

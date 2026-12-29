@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import * as pdfjsLib from 'pdfjs-dist';
-import { AlertCircle, ChevronLeft, ChevronRight, Search, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { AlertCircle, ChevronLeft, ChevronRight, ExternalLink, Search, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { useThemeAndLang } from '../hooks/useThemeAndLang';
 import type { BookItem } from '../types';
 import { Button, Card, Skeleton } from './ui';
@@ -38,14 +38,24 @@ export function BookReaderModal({
     book.pdf_r2_key.startsWith('http://') || book.pdf_r2_key.startsWith('https://');
   const url = `${API_BASE}/api/media/books/${book.id}/pdf`;
 
+  const externalEmbedUrl = (() => {
+    if (!isExternalUrl) return null;
+    const raw = book.pdf_r2_key.trim();
+    // Convert Google Drive share/view links to direct in-app /preview embed
+    const driveMatch =
+      raw.match(/drive\.google\.com\/file\/d\/([^/]+)/i) ||
+      raw.match(/drive\.google\.com\/open\?id=([^&]+)/i) ||
+      raw.match(/drive\.google\.com\/uc\?(?:.*&)?id=([^&]+)/i);
+    if (driveMatch?.[1]) {
+      return `https://drive.google.com/file/d/${driveMatch[1]}/preview`;
+    }
+    return raw;
+  })();
+
   useEffect(() => {
     if (isExternalUrl) {
       setLoading(false);
-      setErrorMsg(
-        isAr
-          ? 'هذا الكتاب محفوظ برابط خارجي؛ لعرضه مباشرة داخل المنصة يرجى إعادة رفعه كملف PDF من لوحة المكتبة.'
-          : 'This book uses an external URL. Upload the PDF directly to read it inside the platform.'
-      );
+      setErrorMsg(null);
       return;
     }
 
@@ -213,6 +223,17 @@ export function BookReaderModal({
                 </Button>
               </>
             )}
+            {isExternalUrl && externalEmbedUrl && (
+              <a
+                href={book.pdf_r2_key}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-bold transition"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                {isAr ? 'فتح في نافذة مستقلة' : 'Open Externally'}
+              </a>
+            )}
             <Button type="button" size="sm" variant="danger" onClick={onClose}>
               <X className="w-4 h-4" />
               {isAr ? 'إغلاق والعودة للمكتبة' : 'Close'}
@@ -223,6 +244,13 @@ export function BookReaderModal({
         <div className="flex-1 overflow-auto bg-slate-200/70 dark:bg-slate-950 p-2 sm:p-4 flex justify-center items-start">
           {loading ? (
             <Skeleton className="h-96 w-full max-w-2xl" />
+          ) : isExternalUrl && externalEmbedUrl ? (
+            <iframe
+              src={externalEmbedUrl}
+              title={book.title}
+              className="w-full h-full min-h-[70vh] rounded-xl border border-slate-300 dark:border-slate-800 bg-white shadow-lg"
+              allow="autoplay"
+            />
           ) : errorMsg ? (
             <div className="my-auto max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-red-200 dark:border-red-800 p-6 text-center space-y-3">
               <AlertCircle className="w-10 h-10 text-red-600 mx-auto" />

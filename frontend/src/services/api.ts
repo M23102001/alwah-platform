@@ -3,11 +3,13 @@ const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '';
 export class ApiError extends Error {
   public readonly status: number;
   public readonly code: string;
+  public readonly details?: unknown;
 
-  constructor(message: string, status: number, code = 'ERROR') {
+  constructor(message: string, status: number, code = 'ERROR', details?: unknown) {
     super(message);
     this.status = status;
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -17,6 +19,7 @@ interface ApiEnvelope<T> {
   error?: {
     code?: string;
     message?: string;
+    details?: unknown;
   };
 }
 
@@ -38,7 +41,8 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
     throw new ApiError(
       payload?.error?.message ?? 'حدث خطأ أثناء الاتصال بالخادم',
       res.status,
-      payload?.error?.code ?? 'API_ERROR'
+      payload?.error?.code ?? 'API_ERROR',
+      payload?.error?.details
     );
   }
 

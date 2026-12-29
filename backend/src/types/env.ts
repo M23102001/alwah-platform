@@ -1,6 +1,7 @@
 import type { Context } from 'hono';
 
-export type UserRole = 'admin' | 'teacher' | 'student';
+export type UserRole = 'admin' | 'teacher' | 'student' | 'parent';
+export type AcademyBranch = 'المنشأة الجديدة' | 'تاج العجم';
 
 export interface AuthUser {
   id: number;
@@ -8,6 +9,8 @@ export interface AuthUser {
   phone: string | null;
   email?: string | null;
   role: UserRole;
+  branch?: AcademyBranch;
+  can_collect_fees?: boolean;
   studentId?: number;
   currentSurah?: number;
   placementCompleted?: boolean;
@@ -15,7 +18,9 @@ export interface AuthUser {
 
 export interface Bindings {
   DB: D1Database;
+  AI?: Ai;
   R2?: R2Bucket;
+  ROOM_HUB?: DurableObjectNamespace;
   JWT_SECRET: string;
   GEMINI_API_KEY?: string;
   GOOGLE_CLIENT_ID?: string;
@@ -30,6 +35,12 @@ export interface Bindings {
   CLOUDINARY_CLOUD_NAME?: string;
   CLOUDINARY_UPLOAD_PRESET?: string;
   GOFILE_API_TOKEN?: string;
+  CF_CALLS_APP_ID?: string;
+  CF_CALLS_APP_SECRET?: string;
+  TURN_KEY_ID?: string;
+  TURN_KEY_API_TOKEN?: string;
+  RESEND_API_KEY?: string;
+  EMAIL_FROM?: string;
 }
 
 export interface Variables {

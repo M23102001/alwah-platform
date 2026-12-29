@@ -1,16 +1,28 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { MobileBackHandler } from './components/MobileBackHandler';
+import { PersistentSessionHost } from './components/PersistentSessionHost';
 import { PwaInstallBanner } from './components/PwaInstallBanner';
 import { RoleGuard } from './components/RoleGuard';
+import { SplashScreen } from './components/SplashScreen';
 import { AuthProvider, useAuth } from './hooks/useAuth';
 import { ThemeLangProvider } from './hooks/useThemeAndLang';
 import { ToastProvider } from './hooks/useToast';
 import { AssistantPage } from './pages/AssistantPage';
+import { ClassReportsPage } from './pages/ClassReportsPage';
 import { CompetitionsPage } from './pages/CompetitionsPage';
+import { HelpPage } from './pages/HelpPage';
+import { IjazatPage } from './pages/IjazatPage';
 import { LoginPage } from './pages/LoginPage';
 import { MushafPage } from './pages/MushafPage';
-import { SessionRoomPage } from './pages/SessionRoomPage';
+import { ParentDashboardPage } from './pages/ParentDashboardPage';
+import { PortalCalendarPage } from './pages/PortalCalendarPage';
+import { PortalInboxPage } from './pages/PortalInboxPage';
+import { ProfilePage } from './pages/ProfilePage';
+import { SettingsPage } from './pages/SettingsPage';
+import { TeacherSalaryPage } from './pages/TeacherSalaryPage';
+import { TeacherTimetablePage } from './pages/TeacherTimetablePage';
 import { AdminBooksPage } from './pages/admin/AdminBooksPage';
+import { AdminBotControlPage } from './pages/admin/AdminBotControlPage';
 import { AdminCertificatesPage } from './pages/admin/AdminCertificatesPage';
 import { AdminClassesPage } from './pages/admin/AdminClassesPage';
 import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
@@ -32,7 +44,14 @@ function RootRedirect() {
   const { user, loading } = useAuth();
   if (loading) return null;
   if (!user) return <Navigate to="/login" replace />;
-  const home = user.role === 'admin' ? '/admin' : user.role === 'teacher' ? '/teacher' : '/student';
+  const home =
+    user.role === 'admin'
+      ? '/admin'
+      : user.role === 'teacher'
+      ? '/teacher'
+      : user.role === 'parent'
+      ? '/parent'
+      : '/student';
   return <Navigate to={home} replace />;
 }
 
@@ -43,7 +62,9 @@ export function App() {
         <ToastProvider>
           <AuthProvider>
             <MobileBackHandler />
+            <SplashScreen />
             <PwaInstallBanner />
+            <PersistentSessionHost />
             <Routes>
               <Route path="/" element={<RootRedirect />} />
               <Route path="/login" element={<LoginPage />} />
@@ -73,16 +94,81 @@ export function App() {
                   </RoleGuard>
                 }
               />
+              <Route
+                path="/ijazat"
+                element={
+                  <RoleGuard allowedRoles={['admin', 'teacher', 'student']}>
+                    <IjazatPage />
+                  </RoleGuard>
+                }
+              />
+              <Route
+                path="/calendar"
+                element={
+                  <RoleGuard allowedRoles={['admin', 'teacher', 'student']}>
+                    <PortalCalendarPage />
+                  </RoleGuard>
+                }
+              />
+              <Route
+                path="/inbox"
+                element={
+                  <RoleGuard allowedRoles={['admin', 'teacher', 'student']}>
+                    <PortalInboxPage />
+                  </RoleGuard>
+                }
+              />
+              <Route
+                path="/profile"
+                element={
+                  <RoleGuard allowedRoles={['admin', 'teacher', 'student']}>
+                    <ProfilePage />
+                  </RoleGuard>
+                }
+              />
+              <Route
+                path="/teacher/timetable"
+                element={
+                  <RoleGuard allowedRoles={['admin', 'teacher']}>
+                    <TeacherTimetablePage />
+                  </RoleGuard>
+                }
+              />
+              <Route
+                path="/teacher/salary"
+                element={
+                  <RoleGuard allowedRoles={['admin', 'teacher']}>
+                    <TeacherSalaryPage />
+                  </RoleGuard>
+                }
+              />
+              <Route
+                path="/settings"
+                element={
+                  <RoleGuard allowedRoles={['admin', 'teacher', 'student']}>
+                    <SettingsPage />
+                  </RoleGuard>
+                }
+              />
+              <Route
+                path="/class-reports"
+                element={
+                  <RoleGuard allowedRoles={['admin', 'teacher', 'student']}>
+                    <ClassReportsPage />
+                  </RoleGuard>
+                }
+              />
+              <Route
+                path="/help"
+                element={
+                  <RoleGuard allowedRoles={['admin', 'teacher', 'student']}>
+                    <HelpPage />
+                  </RoleGuard>
+                }
+              />
 
-            {/* Authenticated Jitsi Room */}
-            <Route
-              path="/session/:roomSlug"
-              element={
-                <RoleGuard allowedRoles={['admin', 'teacher', 'student']}>
-                  <SessionRoomPage />
-                </RoleGuard>
-              }
-            />
+            {/* Public / Authenticated Session Room (rendered persistently by PersistentSessionHost) */}
+            <Route path="/session/:roomSlug" element={null} />
 
             {/* Admin Portal */}
             <Route
@@ -97,7 +183,15 @@ export function App() {
               path="/admin/users"
               element={
                 <RoleGuard allowedRoles={['admin']}>
-                  <AdminUsersPage />
+                  <AdminUsersPage section="staff" />
+                </RoleGuard>
+              }
+            />
+            <Route
+              path="/admin/students"
+              element={
+                <RoleGuard allowedRoles={['admin']}>
+                  <AdminUsersPage section="students" />
                 </RoleGuard>
               }
             />
@@ -112,8 +206,16 @@ export function App() {
             <Route
               path="/admin/finances"
               element={
+                <RoleGuard allowedRoles={['admin', 'teacher']}>
+                  <AdminFinancesPage section="collections" />
+                </RoleGuard>
+              }
+            />
+            <Route
+              path="/admin/expenses"
+              element={
                 <RoleGuard allowedRoles={['admin']}>
-                  <AdminFinancesPage />
+                  <AdminFinancesPage section="expenses" />
                 </RoleGuard>
               }
             />
@@ -130,6 +232,22 @@ export function App() {
               element={
                 <RoleGuard allowedRoles={['admin']}>
                   <AdminReportsPage />
+                </RoleGuard>
+              }
+            />
+            <Route
+              path="/admin/bot-control"
+              element={
+                <RoleGuard allowedRoles={['admin']}>
+                  <AdminBotControlPage />
+                </RoleGuard>
+              }
+            />
+            <Route
+              path="/parent"
+              element={
+                <RoleGuard allowedRoles={['parent', 'admin']}>
+                  <ParentDashboardPage />
                 </RoleGuard>
               }
             />

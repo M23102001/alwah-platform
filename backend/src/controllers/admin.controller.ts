@@ -8,16 +8,23 @@ import {
   deleteFinanceAdmin,
   deleteUserAdmin,
   getAdminKpis,
+  getFinancialReportAdmin,
   getGradingRules,
   getMonthlyStudentRankingsAdmin,
+  getTeacherAttendanceReportAdmin,
   listClassesAdmin,
+  listAdminNotifications,
   listFinancesAdmin,
+  listPasswordResetsAdmin,
   listSalariesAdmin,
+  listTeacherAttendanceAdmin,
   listUsersAdmin,
+  markAdminNotificationsRead,
   updateClassAdmin,
   updateGradingRules,
   updateSalaryAdmin,
   updateUserAdmin,
+  upsertTeacherAttendanceAdmin,
 } from '../services/admin.service';
 import type { AppContext } from '../types/env';
 import { AppError, ok } from '../utils/response';
@@ -41,8 +48,40 @@ export async function adminKpisController(c: AppContext) {
 
 export async function adminStudentReportController(c: AppContext) {
   const month = c.req.query('month') ?? new Date().toISOString().slice(0, 7);
-  const students = await getMonthlyStudentRankingsAdmin(c.env.DB, month);
+  const fromDate = c.req.query('fromDate');
+  const toDate = c.req.query('toDate');
+  const mode = c.req.query('mode') as 'all' | 'online' | 'offline' | undefined;
+  const studentIdParam = c.req.query('studentId');
+  const studentId = studentIdParam ? Number(studentIdParam) : undefined;
+  const students = await getMonthlyStudentRankingsAdmin(c.env.DB, month, {
+    fromDate,
+    toDate,
+    mode,
+    studentId,
+  });
   return ok(c, { students, month });
+}
+
+export async function adminTeacherReportController(c: AppContext) {
+  const month = c.req.query('month') ?? new Date().toISOString().slice(0, 7);
+  const fromDate = c.req.query('fromDate');
+  const toDate = c.req.query('toDate');
+  const teacherIdParam = c.req.query('teacherId');
+  const teacherId = teacherIdParam ? Number(teacherIdParam) : undefined;
+  const teachers = await getTeacherAttendanceReportAdmin(c.env.DB, month, {
+    fromDate,
+    toDate,
+    teacherId,
+  });
+  return ok(c, { teachers, month });
+}
+
+export async function adminFinanceReportController(c: AppContext) {
+  const month = c.req.query('month') ?? new Date().toISOString().slice(0, 7);
+  const fromDate = c.req.query('fromDate');
+  const toDate = c.req.query('toDate');
+  const report = await getFinancialReportAdmin(c.env.DB, month, { fromDate, toDate });
+  return ok(c, { report, month });
 }
 
 export async function listUsersController(c: AppContext) {
@@ -197,4 +236,49 @@ export async function updateGradingSettingsController(c: AppContext) {
   };
   const saved = await updateGradingRules(c.env.DB, rules);
   return ok(c, { rules: saved });
+}
+
+export async function listPasswordResetsController(c: AppContext) {
+  const resets = await listPasswordResetsAdmin(c.env.DB);
+  return ok(c, { resets });
+}
+
+export async function listTeacherAttendanceController(c: AppContext) {
+  const date = c.req.query('date') ?? new Date().toISOString().slice(0, 10);
+  const records = await listTeacherAttendanceAdmin(c.env.DB, date);
+  return ok(c, { records, date });
+}
+
+export async function upsertTeacherAttendanceController(c: AppContext) {
+  const body = await c.req.json<{
+    teacher_id?: number;
+    date?: string;
+    check_in_time?: string | null;
+    check_out_time?: string | null;
+    status?: 'present' | 'absent' | 'excused';
+    notes?: string;
+  }>();
+  if (!body.teacher_id || !body.date || !body.status) {
+    throw new AppError('بيانات الحضور والانصراف غير مكتملة', 400, 'VALIDATION_ERROR');
+  }
+  const record = await upsertTeacherAttendanceAdmin(c.env.DB, {
+    teacher_id: Number(body.teacher_id),
+    date: body.date,
+    check_in_time: body.check_in_time,
+    check_out_time: body.check_out_time,
+    status: body.status,
+    notes: body.notes,
+  });
+  return ok(c, { record });
+}
+
+export async function listNotificationsController(c: AppContext) {
+  const data = await listAdminNotifications(c.env.DB);
+  return ok(c, data);
+}
+
+export async function markNotificationsReadController(c: AppContext) {
+  const body = await c.req.json<{ id?: number }>().catch(() => ({} as { id?: number }));
+  const result = await markAdminNotificationsRead(c.env.DB, body.id);
+  return ok(c, result);
 }

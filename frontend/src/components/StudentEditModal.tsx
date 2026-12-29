@@ -9,9 +9,11 @@ export interface EditableStudentData {
   name: string;
   phone: string;
   parent_phone: string;
+  family_code?: string;
   class_id: number | null;
   current_surah: number;
   attendance_mode: 'online' | 'offline';
+  branch?: 'المنشأة الجديدة' | 'تاج العجم';
   fee_type: 'paid' | 'exempt';
   monthly_fee: number;
   age: number | null;
@@ -44,6 +46,10 @@ export function StudentEditModal({
   const [form, setForm] = useState<EditableStudentData>(initial);
   const [surahs, setSurahs] = useState<SurahMeta[]>([]);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setForm(initial);
+  }, [initial]);
 
   useEffect(() => {
     quranApi
@@ -91,6 +97,21 @@ export function StudentEditModal({
               value={form.phone}
               onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
             />
+            <Input
+              label={isAr ? 'الكود الموحد للأشقاء / العائلة (اختياري)' : 'Family Unified Code (Optional)'}
+              dir="ltr"
+              placeholder="مثال: FAM-101"
+              value={form.family_code ?? ''}
+              onChange={(e) => setForm((f) => ({ ...f, family_code: e.target.value }))}
+            />
+            <Select
+              label={isAr ? 'الفرع' : 'Branch'}
+              value={form.branch ?? 'المنشأة الجديدة'}
+              onChange={(e) => setForm((f) => ({ ...f, branch: e.target.value as 'المنشأة الجديدة' | 'تاج العجم' }))}
+            >
+              <option value="المنشأة الجديدة">فرع المنشأة الجديدة</option>
+              <option value="تاج العجم">فرع تاج العجم</option>
+            </Select>
             <Input
               label={isAr ? 'هاتف ولي الأمر' : 'Parent Phone'}
               dir="ltr"

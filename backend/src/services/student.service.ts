@@ -69,6 +69,34 @@ export async function getStudentOverview(db: D1Database, userId: number) {
               s0.name_ar AS lawh_surah_name,
               s1.name_ar AS madi1_surah_name,
               s2.name_ar AS madi2_surah_name,
+              s3.name_ar AS madi3_surah_name,
+              sn0.name_ar AS next_surah_name,
+              sn1.name_ar AS next_madi1_surah_name,
+              sn2.name_ar AS next_madi2_surah_name,
+              sn3.name_ar AS next_madi3_surah_name
+       FROM daily_recitations r
+       LEFT JOIN users u ON u.id = r.teacher_id
+       LEFT JOIN quran_surahs s0 ON s0.number = r.lawh_surah
+       LEFT JOIN quran_surahs s1 ON s1.number = r.madi1_surah
+       LEFT JOIN quran_surahs s2 ON s2.number = r.madi2_surah
+       LEFT JOIN quran_surahs s3 ON s3.number = r.madi3_surah
+       LEFT JOIN quran_surahs sn0 ON sn0.number = r.next_surah
+       LEFT JOIN quran_surahs sn1 ON sn1.number = r.next_madi1_surah
+       LEFT JOIN quran_surahs sn2 ON sn2.number = r.next_madi2_surah
+       LEFT JOIN quran_surahs sn3 ON sn3.number = r.next_madi3_surah
+       WHERE r.student_id = ?
+       ORDER BY r.date DESC, r.id DESC
+       LIMIT 1`
+    )
+    .bind(profile.id)
+    .first();
+
+  const recitationsRes = await db
+    .prepare(
+      `SELECT r.*, u.name AS teacher_name,
+              s0.name_ar AS lawh_surah_name,
+              s1.name_ar AS madi1_surah_name,
+              s2.name_ar AS madi2_surah_name,
               s3.name_ar AS madi3_surah_name
        FROM daily_recitations r
        LEFT JOIN users u ON u.id = r.teacher_id
@@ -78,10 +106,10 @@ export async function getStudentOverview(db: D1Database, userId: number) {
        LEFT JOIN quran_surahs s3 ON s3.number = r.madi3_surah
        WHERE r.student_id = ?
        ORDER BY r.date DESC, r.id DESC
-       LIMIT 1`
+       LIMIT 50`
     )
     .bind(profile.id)
-    .first();
+    .all();
 
   const exams = await db
     .prepare(
@@ -105,6 +133,7 @@ export async function getStudentOverview(db: D1Database, userId: number) {
       average_score: averageScore,
     },
     latest_recitation: latestRecitation ?? null,
+    recitations: recitationsRes.results,
     exams: exams.results,
   };
 }

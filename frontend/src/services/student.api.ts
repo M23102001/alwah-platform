@@ -20,7 +20,13 @@ export interface StudentOverviewResponse {
     total_recitations: number;
     average_score: number;
   };
-  latest_recitation: DailyRecitation | null;
+  latest_recitation: (DailyRecitation & {
+    next_surah_name?: string | null;
+    next_madi1_surah_name?: string | null;
+    next_madi2_surah_name?: string | null;
+    next_madi3_surah_name?: string | null;
+  }) | null;
+  recitations?: DailyRecitation[];
   exams: SurahExamRecord[];
 }
 
