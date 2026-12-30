@@ -5,22 +5,29 @@ import {
   Bell,
   BookOpen,
   Bot,
+  Boxes,
   Calendar,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   DollarSign,
   FileText,
+  Gauge,
   Globe,
   GraduationCap,
   HelpCircle,
   LayoutDashboard,
+  Layers,
   Library,
   LogOut,
   Maximize2,
   Menu,
   MessageSquare,
   Moon,
+  Route,
   ScrollText,
   Send,
+  Server,
   Settings,
   Sun,
   Trophy,
@@ -34,10 +41,20 @@ import { useAuth } from '../hooks/useAuth';
 import { useThemeAndLang } from '../hooks/useThemeAndLang';
 import { useToast } from '../hooks/useToast';
 import { AlwahLogo } from '../components/AlwahLogo';
+import { AcademyBanner } from '../components/AcademyBanner';
 import { adminApi } from '../services/admin.api';
 import { aiApi, type AiChatTurn } from '../services/ai.api';
 import { portalApi, type InboxContact } from '../services/portal.api';
 import type { UserRole } from '../types';
+
+const SIDEBAR_COLLAPSED_KEY = 'alwah_sidebar_collapsed';
+
+const HOME_PATH_BY_ROLE: Record<UserRole, string> = {
+  admin: '/admin',
+  teacher: '/teacher',
+  student: '/student',
+  parent: '/parent',
+};
 
 interface NavItem {
   to: string;
@@ -96,6 +113,11 @@ const NAV_GROUPS_BY_ROLE: Record<UserRole, NavGroup[]> = {
         { to: '/parent', icon: Users },
         { to: '/assistant', icon: Bot },
         { to: '/admin/bot-control', icon: Bot },
+        { to: '/admin/ai-providers', icon: Server },
+        { to: '/admin/ai-models', icon: Boxes },
+        { to: '/admin/ai-routing', icon: Route },
+        { to: '/admin/ai-usage', icon: Gauge },
+        { to: '/admin/ai-components', icon: Layers },
       ],
     },
     {
@@ -209,6 +231,9 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
   const location = useLocation();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(
+    () => localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1'
+  );
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState<
     Array<{ id: number; type: string; title: string; message: string; is_read: number; created_at: string }>
@@ -224,6 +249,19 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
   const [botMode, setBotMode] = useState<'qa' | 'kids'>('qa');
   const [botPos, setBotPos] = useState<{ x: number; y: number } | null>(null);
   const botDragRef = useRef<{ startX: number; startY: number; origX: number; origY: number; moved: boolean } | null>(null);
+
+  useEffect(() => {
+    localStorage.setItem(SIDEBAR_COLLAPSED_KEY, sidebarCollapsed ? '1' : '0');
+  }, [sidebarCollapsed]);
+
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [sidebarOpen]);
 
   const handleBotSend = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -313,6 +351,21 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
         )
       : baseGroups;
 
+  const CollapseIcon = sidebarCollapsed
+    ? lang === 'ar'
+      ? ChevronLeft
+      : ChevronRight
+    : lang === 'ar'
+      ? ChevronRight
+      : ChevronLeft;
+  const collapseTitle = sidebarCollapsed
+    ? lang === 'ar'
+      ? 'توسيع القائمة'
+      : 'Expand menu'
+    : lang === 'ar'
+      ? 'تصغير القائمة'
+      : 'Collapse menu';
+
   const handleMarkAllRead = async () => {
     await adminApi.markNotificationsRead();
     setUnreadCount(0);
@@ -334,37 +387,59 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
       )}
 
       <aside
-        className={`no-print fixed inset-y-0 start-0 z-40 w-[264px] bg-white dark:bg-[#08130F] border-e border-black/8 dark:border-emerald-200/10 flex flex-col transition-transform duration-200 lg:static lg:translate-x-0 shadow-2xl lg:shadow-none ${
+        className={`alwah-sidebar no-print fixed inset-y-0 start-0 z-40 flex w-[268px] flex-col border-e border-black/8 shadow-2xl transition-[transform,width] duration-200 lg:translate-x-0 lg:shadow-none dark:border-emerald-200/10 ${
+          sidebarCollapsed ? 'lg:w-[76px]' : 'lg:w-[268px]'
+        } ${
           sidebarOpen ? 'translate-x-0' : lang === 'ar' ? 'translate-x-full lg:translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >
-        <div className="px-5 py-4 border-b border-black/6 dark:border-emerald-200/10 flex items-center justify-between">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="ring-1 ring-[#C9A14A]/35 rounded-xl p-0.5 bg-[#064E3B]/5 dark:bg-[#064E3B]/30 shrink-0">
-              <AlwahLogo size={38} />
-            </div>
-            <div className="min-w-0">
-              <div className="font-bold text-base text-[#064E3B] dark:text-[#E6C574] leading-tight truncate">
-                {dict.brand}
-              </div>
-              <div className="text-[11px] text-[#5E6D67] dark:text-[#8FA39B] font-medium truncate">
-                {dict.subtitle}
-              </div>
-            </div>
+        <div
+          className={`flex shrink-0 items-center justify-between gap-2 border-b border-black/6 px-4 py-4 dark:border-emerald-200/10 ${
+            sidebarCollapsed ? 'lg:flex-col lg:items-center lg:gap-1.5 lg:px-2' : ''
+          }`}
+        >
+          <div className="min-w-0 flex-1" onClick={() => setSidebarOpen(false)}>
+            <AcademyBanner
+              variant="plate"
+              collapsed={sidebarCollapsed}
+              to={HOME_PATH_BY_ROLE[user.role]}
+            />
           </div>
-          <button
-            type="button"
-            onClick={() => setSidebarOpen(false)}
-            className="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className={`flex items-center gap-1 ${sidebarCollapsed ? 'lg:justify-center' : ''}`}>
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed((v) => !v)}
+              title={collapseTitle}
+              aria-label={collapseTitle}
+              className="hidden cursor-pointer rounded-lg p-1.5 text-[#8C9A94] transition hover:bg-black/5 hover:text-[#0F1B17] lg:inline-flex dark:hover:bg-white/10 dark:hover:text-white"
+            >
+              <CollapseIcon className="h-[18px] w-[18px]" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(false)}
+              className="cursor-pointer rounded-lg p-1.5 text-slate-400 hover:text-slate-700 lg:hidden dark:hover:text-white"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
-        <nav className="flex-1 px-3 py-4 space-y-5 overflow-y-auto">
-          {navGroups.map((group) => (
+        <nav className="alwah-sidebar-scroll min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-3 py-4">
+          {navGroups.map((group, groupIdx) => (
             <div key={group.titleEn} className="space-y-1">
-              <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-[#8C9A94] dark:text-[#C9A14A]/70">
+              {groupIdx > 0 && (
+                <div
+                  className={`mx-3 mb-2 hidden h-px bg-black/6 dark:bg-emerald-200/10 ${
+                    sidebarCollapsed ? 'lg:block' : ''
+                  }`}
+                />
+              )}
+              <div
+                className={`px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-[#8C9A94] dark:text-[#C9A14A]/70 ${
+                  sidebarCollapsed ? 'lg:hidden' : ''
+                }`}
+              >
                 {lang === 'ar' ? group.titleAr : group.titleEn}
               </div>
               {group.items.map((item) => {
@@ -375,21 +450,37 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
                     key={item.to}
                     to={item.to}
                     onClick={() => setSidebarOpen(false)}
-                    className={`relative flex items-center gap-3 px-3 py-2 rounded-xl text-[13px] font-medium transition-all ${
+                    title={dict.nav[item.to] ?? item.to}
+                    className={`relative flex items-center gap-3 rounded-xl px-3 py-2 text-[13px] font-medium transition-all ${
+                      sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''
+                    } ${
                       active
                         ? 'bg-[#065F46] dark:bg-[#0D7A5B]/25 text-white dark:text-[#E6C574] shadow-xs dark:ring-1 dark:ring-[#C9A14A]/35 font-semibold'
                         : 'text-[#3C4B45] dark:text-[#A9B9B2] hover:bg-black/4 dark:hover:bg-white/5 hover:text-[#0F1B17] dark:hover:text-white'
                     }`}
                   >
                     {active && (
-                      <span className="absolute start-0 top-1/2 -translate-y-1/2 w-[3px] h-5 rounded-full bg-[#D4B05F]" />
+                      <span className="absolute start-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-full bg-[#D4B05F]" />
                     )}
-                    <Icon className={`w-[17px] h-[17px] shrink-0 ${active ? 'text-[#E6C574]' : 'opacity-75'}`} />
-                    <span className="flex-1 truncate">{dict.nav[item.to] ?? item.to}</span>
+                    <Icon className={`h-[17px] w-[17px] shrink-0 ${active ? 'text-[#E6C574]' : 'opacity-75'}`} />
+                    <span className={`flex-1 truncate ${sidebarCollapsed ? 'lg:hidden' : ''}`}>
+                      {dict.nav[item.to] ?? item.to}
+                    </span>
                     {item.to === '/inbox' && unreadMessagesCount > 0 && (
-                      <span className="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-bold tabular-nums">
-                        {unreadMessagesCount}
-                      </span>
+                      <>
+                        <span
+                          className={`rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white ${
+                            sidebarCollapsed ? 'lg:hidden' : ''
+                          }`}
+                        >
+                          {unreadMessagesCount}
+                        </span>
+                        <span
+                          className={`absolute end-1.5 top-1.5 hidden h-2 w-2 rounded-full bg-rose-600 ${
+                            sidebarCollapsed ? 'lg:block' : ''
+                          }`}
+                        />
+                      </>
                     )}
                   </Link>
                 );
@@ -398,33 +489,49 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
           ))}
         </nav>
 
-        <div className="p-3.5 border-t border-black/6 dark:border-emerald-200/10 space-y-2.5">
-          <div className="flex items-center gap-1.5">
+        <div
+          className={`shrink-0 space-y-2.5 border-t border-black/6 p-3.5 dark:border-emerald-200/10 ${
+            sidebarCollapsed ? 'lg:px-2' : ''
+          }`}
+        >
+          <div className={`flex items-center gap-1.5 ${sidebarCollapsed ? 'lg:flex-col' : ''}`}>
             <button
               type="button"
               onClick={toggleTheme}
-              className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl bg-[#F4F0E8] dark:bg-[#10201A] border border-black/6 dark:border-emerald-200/12 text-xs font-medium text-[#0F1B17] dark:text-[#E9E6DD] hover:bg-[#EAE4D8] dark:hover:bg-[#162C24] cursor-pointer transition"
+              title={theme === 'dark' ? dict.lightMode : dict.darkMode}
+              className={`flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-black/6 bg-[#F4F0E8] py-2 text-xs font-medium text-[#0F1B17] transition hover:bg-[#EAE4D8] dark:border-emerald-200/12 dark:bg-[#10201A] dark:text-[#E9E6DD] dark:hover:bg-[#162C24] ${
+                sidebarCollapsed ? 'lg:w-full lg:flex-none lg:px-0' : ''
+              }`}
             >
               {theme === 'dark' ? <Sun className="w-3.5 h-3.5 text-[#E6C574]" /> : <Moon className="w-3.5 h-3.5 text-[#065F46]" />}
-              <span>{theme === 'dark' ? dict.lightMode : dict.darkMode}</span>
+              <span className={sidebarCollapsed ? 'lg:hidden' : ''}>
+                {theme === 'dark' ? dict.lightMode : dict.darkMode}
+              </span>
             </button>
             <button
               type="button"
               onClick={toggleLang}
-              className="px-3 py-2 rounded-xl bg-[#F4F0E8] dark:bg-[#10201A] border border-black/6 dark:border-emerald-200/12 text-xs font-semibold text-[#0F1B17] dark:text-[#E9E6DD] hover:bg-[#EAE4D8] dark:hover:bg-[#162C24] cursor-pointer flex items-center gap-1 transition"
+              title={lang === 'ar' ? 'English' : 'العربية'}
+              className={`flex cursor-pointer items-center gap-1 rounded-xl border border-black/6 bg-[#F4F0E8] px-3 py-2 text-xs font-semibold text-[#0F1B17] transition hover:bg-[#EAE4D8] dark:border-emerald-200/12 dark:bg-[#10201A] dark:text-[#E9E6DD] dark:hover:bg-[#162C24] ${
+                sidebarCollapsed ? 'lg:w-full lg:justify-center lg:px-0' : ''
+              }`}
             >
               <Globe className="w-3.5 h-3.5 text-[#065F46] dark:text-[#E6C574]" />
-              <span>{lang === 'ar' ? 'EN' : 'عربي'}</span>
+              <span className={sidebarCollapsed ? 'lg:hidden' : ''}>{lang === 'ar' ? 'EN' : 'عربي'}</span>
             </button>
           </div>
 
-          <div className="flex items-center gap-2.5 rounded-xl bg-[#F7F4ED] dark:bg-[#0E1E18] p-2.5 border border-black/6 dark:border-emerald-200/10">
-            <div className="w-9 h-9 rounded-lg bg-[#065F46] text-[#E6C574] flex items-center justify-center text-sm font-bold shrink-0">
+          <div
+            className={`flex items-center gap-2.5 rounded-xl border border-black/6 bg-[#F7F4ED] p-2.5 dark:border-emerald-200/10 dark:bg-[#0E1E18] ${
+              sidebarCollapsed ? 'lg:justify-center lg:p-1.5' : ''
+            }`}
+          >
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#065F46] text-sm font-bold text-[#E6C574]">
               {user.name.trim().charAt(0) || 'أ'}
             </div>
-            <div className="min-w-0 flex-1">
-              <div className="text-xs font-bold text-[#0F1B17] dark:text-[#F3F1EA] truncate">{user.name}</div>
-              <div className="text-[10px] text-[#5E6D67] dark:text-[#8FA39B] font-medium">
+            <div className={`min-w-0 flex-1 ${sidebarCollapsed ? 'lg:hidden' : ''}`}>
+              <div className="truncate text-xs font-bold text-[#0F1B17] dark:text-[#F3F1EA]">{user.name}</div>
+              <div className="text-[10px] font-medium text-[#5E6D67] dark:text-[#8FA39B]">
                 {user.role === 'admin'
                   ? dict.adminRole
                   : user.role === 'teacher'
@@ -437,15 +544,22 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
           <button
             type="button"
             onClick={handleLogout}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-rose-700 dark:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer"
+            title={dict.logout}
+            className={`flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-500/10 dark:text-rose-400 ${
+              sidebarCollapsed ? 'lg:px-0' : ''
+            }`}
           >
             <LogOut className="w-4 h-4" />
-            <span>{dict.logout}</span>
+            <span className={sidebarCollapsed ? 'lg:hidden' : ''}>{dict.logout}</span>
           </button>
         </div>
       </aside>
 
-      <div className="flex-1 flex flex-col min-w-0">
+      <div
+        className={`flex min-w-0 flex-1 flex-col transition-[padding] duration-200 ${
+          sidebarCollapsed ? 'lg:ps-[76px]' : 'lg:ps-[268px]'
+        }`}
+      >
         <header className="no-print sticky top-0 z-20 bg-[#FAF8F4]/90 dark:bg-[#060E0B]/88 backdrop-blur-xl border-b border-black/6 dark:border-emerald-200/10 px-4 sm:px-6 py-3 flex items-center justify-between lg:hidden">
           <button
             type="button"
@@ -666,7 +780,15 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
           </div>
         )}
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto pb-24">{children}</main>
+        <main
+          className={
+            location.pathname === '/assistant'
+              ? 'flex-1 w-full p-0'
+              : 'flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto pb-24'
+          }
+        >
+          {children}
+        </main>
       </div>
 
       {/* Compact Draggable Floating AI Assistant Button */}

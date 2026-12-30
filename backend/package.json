@@ -12,7 +12,11 @@
     "db:migrate:remote": "wrangler d1 migrations apply alwah-db --remote",
     "db:seed:generate": "node --experimental-strip-types scripts/seed-quran.ts",
     "db:seed:local": "wrangler d1 execute alwah-db --local --file=./migrations/0002_seed_data.sql",
-    "db:seed:remote": "wrangler d1 execute alwah-db --remote --file=./migrations/0002_seed_data.sql"
+    "db:seed:remote": "wrangler d1 execute alwah-db --remote --file=./migrations/0002_seed_data.sql",
+    "test:genui": "node --experimental-strip-types scripts/test-genui.ts",
+    "test:ai": "esbuild scripts/test-ai-routing.ts --bundle --platform=node --format=esm --outfile=.tmp/test-ai-routing.mjs --log-level=warning && node .tmp/test-ai-routing.mjs",
+    "test:e2e": "esbuild scripts/test-api-e2e.ts --bundle --platform=node --format=esm --outfile=.tmp/test-api-e2e.mjs --log-level=warning && node .tmp/test-api-e2e.mjs",
+    "deploy:prod": "cd ../frontend && npm run build && cd ../backend && wrangler deploy"
   },
   "dependencies": {
     "hono": "^4.7.4",

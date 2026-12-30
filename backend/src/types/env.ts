@@ -23,6 +23,8 @@ export interface Bindings {
   ROOM_HUB?: DurableObjectNamespace;
   JWT_SECRET: string;
   GEMINI_API_KEY?: string;
+  AI_SECRET_KEY?: string;
+  AI_ALLOW_PRIVATE_URLS?: string;
   GOOGLE_CLIENT_ID?: string;
   ALLOWED_ORIGINS?: string;
   ENVIRONMENT?: string;

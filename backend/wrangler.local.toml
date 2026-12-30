@@ -1,0 +1,45 @@
+name = "alwah-local"
+account_id = "43a03fbd656015081bda567d6c1f6ab8"
+main = "src/index.ts"
+compatibility_date = "2026-12-18"
+compatibility_flags = ["nodejs_compat"]
+
+[observability]
+enabled = true
+
+[observability.traces]
+enabled = true
+
+[vars]
+ALLOWED_ORIGINS = "http://localhost:5173,http://127.0.0.1:12000"
+ENVIRONMENT = "development"
+
+[assets]
+directory = "../frontend/dist"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+[[durable_objects.bindings]]
+name = "ROOM_HUB"
+class_name = "RoomHub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RoomHub"]
+
+# Set JWT_SECRET securely via Wrangler Secrets (NEVER hardcode in wrangler.toml):
+#   wrangler secret put JWT_SECRET
+# For local development, create a `.dev.vars` file in `backend/` with:
+#   JWT_SECRET=your-64-char-random-hex-secret
+
+[[d1_databases]]
+binding = "DB"
+database_name = "alwah-db"
+database_id = "62da412c-e297-427e-bc2f-da36e1969500"
+migrations_dir = "migrations"
+
+# Enable R2 in Cloudflare Dashboard, create bucket (`npx wrangler r2 bucket create alwah-media`), then uncomment:
+# [[r2_buckets]]
+# binding = "R2"
+# bucket_name = "alwah-media"
+

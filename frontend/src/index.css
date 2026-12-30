@@ -27,7 +27,7 @@
   }
 
   body {
-    font-family: 'Readex Pro', 'Cairo', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    font-family: 'Readex Pro', 'Cairo', 'Plus Jakarta Sans', 'Amiri Quran', system-ui, -apple-system, sans-serif;
     background-color: var(--alwah-bg);
     background-image:
       radial-gradient(ellipse 65% 45% at 15% 0%, rgba(6, 95, 70, 0.045) 0%, transparent 70%),
@@ -51,6 +51,42 @@
 
   .tabular-nums {
     font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Pinned navigation rail */
+.alwah-sidebar {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.97) 0%, rgba(248, 245, 238, 0.99) 100%);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+.dark .alwah-sidebar {
+  background: linear-gradient(180deg, rgba(8, 19, 15, 0.98) 0%, rgba(5, 13, 10, 0.99) 100%);
+}
+
+.alwah-sidebar-scroll {
+  scroll-behavior: smooth;
+}
+
+.alwah-sidebar-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+.alwah-sidebar-scroll::-webkit-scrollbar-thumb {
+  background: transparent;
+}
+.alwah-sidebar-scroll:hover::-webkit-scrollbar-thumb {
+  background: rgba(15, 27, 23, 0.18);
+  border-radius: 9999px;
+}
+.dark .alwah-sidebar-scroll:hover::-webkit-scrollbar-thumb {
+  background: rgba(167, 243, 208, 0.2);
+}
+
+/* Phone install prompt stays mobile-only; the desktop layout has no room for the toast */
+@media (min-width: 1024px) {
+  .alwah-pwa-banner {
+    display: none;
   }
 }
 
@@ -137,6 +173,11 @@
   box-shadow: 0 0 0 1px rgba(201, 161, 74, 0.35), 0 8px 24px -8px rgba(6, 95, 70, 0.45);
 }
 
+.alwah-composer-input:focus,
+.alwah-composer-input:focus-visible {
+  outline: none;
+}
+
 /* Refined focus visibility */
 :focus-visible {
   outline: 2px solid rgba(201, 161, 74, 0.6);
@@ -158,4 +199,533 @@
   .print-only {
     display: block !important;
   }
+}
+
+/* ============ AI agent workspace ============ */
+@keyframes alwah-fade-up {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes alwah-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes alwah-pop {
+  0% { opacity: 0; transform: scale(0.94); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes alwah-aurora {
+  0% { transform: translate3d(-4%, -3%, 0) scale(1); }
+  50% { transform: translate3d(5%, 4%, 0) scale(1.12); }
+  100% { transform: translate3d(-4%, -3%, 0) scale(1); }
+}
+@keyframes alwah-shimmer {
+  0% { background-position: -220px 0; }
+  100% { background-position: 220px 0; }
+}
+@keyframes alwah-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+@keyframes alwah-dot {
+  0%, 80%, 100% { transform: translateY(0); opacity: 0.35; }
+  40% { transform: translateY(-4px); opacity: 1; }
+}
+@keyframes alwah-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes alwah-glow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.35); }
+  50% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+}
+
+.alwah-fade-up { animation: alwah-fade-up 0.38s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.alwah-fade-in { animation: alwah-fade-in 0.3s ease both; }
+.alwah-pop { animation: alwah-pop 0.26s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.alwah-glow { animation: alwah-glow 2.4s ease-in-out infinite; }
+
+.alwah-aurora-blob {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(46px);
+  opacity: 0.55;
+  animation: alwah-aurora 16s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.alwah-shimmer {
+  background-image: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.55) 50%, transparent 100%);
+  background-size: 220px 100%;
+  background-repeat: no-repeat;
+  animation: alwah-shimmer 1.2s linear infinite;
+}
+
+.alwah-cursor::after {
+  content: '▌';
+  margin-inline-start: 2px;
+  animation: alwah-blink 1s steps(2, start) infinite;
+  color: #10b981;
+}
+
+.alwah-typing span {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 99px;
+  background: currentColor;
+  animation: alwah-dot 1.2s infinite ease-in-out;
+}
+.alwah-typing span:nth-child(2) { animation-delay: 0.15s; }
+.alwah-typing span:nth-child(3) { animation-delay: 0.3s; }
+
+.alwah-spin { animation: alwah-spin 0.9s linear infinite; }
+
+.alwah-agent-scroll {
+  scroll-behavior: smooth;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(15, 27, 23, 0.25) transparent;
+}
+
+.alwah-quran {
+  color: #065f46;
+  font-family: 'Amiri Quran', 'Traditional Arabic', 'Scheherazade New', serif;
+  font-weight: 600;
+}
+.dark .alwah-quran { color: #fcd34d; }
+
+.alwah-agent-grid-bg {
+  background-image:
+    linear-gradient(rgba(6, 95, 70, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(6, 95, 70, 0.055) 1px, transparent 1px);
+  background-size: 26px 26px;
+}
+.dark .alwah-agent-grid-bg {
+  background-image:
+    linear-gradient(rgba(167, 243, 208, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(167, 243, 208, 0.06) 1px, transparent 1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .alwah-fade-up,
+  .alwah-fade-in,
+  .alwah-pop,
+  .alwah-aurora-blob,
+  .alwah-shimmer,
+  .alwah-spin,
+  .alwah-glow,
+  .alwah-cursor::after,
+  .alwah-typing span { animation: none !important; }
+}
+
+/* Thread drawer: slides from the inline-start edge on mobile, static rail on desktop */
+.alwah-thread-drawer {
+  position: fixed;
+  inset-block: 0;
+  inset-inline-start: 0;
+  z-index: 40;
+  translate: 100% 0;
+  transition: translate 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: 0 24px 60px -24px rgba(4, 47, 36, 0.45);
+}
+[dir='ltr'] .alwah-thread-drawer { translate: -100% 0; }
+.alwah-thread-drawer[data-open='true'] { translate: 0 0; }
+@media (min-width: 1024px) {
+  .alwah-thread-drawer {
+    position: static;
+    inset: auto;
+    translate: 0 0;
+    height: 100%;
+    box-shadow: none;
+  }
+}
+
+/* ---------- Agent workspace: history drawer ---------- */
+/* Sits on the inline-end edge so it always faces away from the main sidebar
+   (physical left in RTL, physical right in LTR). */
+.alwah-history-drawer {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  z-index: 50;
+  width: min(320px, 88vw);
+  transition: translate 320ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 320ms ease;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 0 0 rgba(0, 0, 0, 0);
+}
+[dir='rtl'] .alwah-history-drawer {
+  left: 0;
+  translate: -100% 0;
+  border-right: 1px solid rgba(15, 27, 23, 0.08);
+}
+[dir='ltr'] .alwah-history-drawer {
+  right: 0;
+  translate: 100% 0;
+  border-left: 1px solid rgba(15, 27, 23, 0.08);
+}
+[dir='rtl'] .alwah-history-drawer[data-open='true'] {
+  translate: 0 0;
+  box-shadow: 24px 0 60px -24px rgba(6, 78, 59, 0.35);
+}
+[dir='ltr'] .alwah-history-drawer[data-open='true'] {
+  translate: 0 0;
+  box-shadow: -24px 0 60px -24px rgba(6, 78, 59, 0.35);
+}
+.dark .alwah-history-drawer {
+  background: rgba(8, 20, 16, 0.95);
+}
+.dark[dir='rtl'] .alwah-history-drawer,
+.dark [dir='rtl'] .alwah-history-drawer {
+  border-right-color: rgba(255, 255, 255, 0.08);
+}
+.dark[dir='ltr'] .alwah-history-drawer,
+.dark [dir='ltr'] .alwah-history-drawer {
+  border-left-color: rgba(255, 255, 255, 0.08);
+}
+
+.alwah-history-tab {
+  position: fixed;
+  top: 50%;
+  translate: 0 -50%;
+  z-index: 40;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 7px 3px;
+  border: 1px solid rgba(6, 95, 70, 0.14);
+  background: rgba(255, 255, 255, 0.82);
+  color: #047857;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 6px 16px -10px rgba(6, 78, 59, 0.55);
+  font-size: 9px;
+  line-height: 1.1;
+  transition: transform 180ms ease, background-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
+}
+[dir='rtl'] .alwah-history-tab {
+  left: 0;
+  border-radius: 0 10px 10px 0;
+  border-left: 0;
+}
+[dir='ltr'] .alwah-history-tab {
+  right: 0;
+  border-radius: 10px 0 0 10px;
+  border-right: 0;
+}
+[dir='rtl'] .alwah-history-tab:hover {
+  transform: translateX(2px);
+}
+[dir='ltr'] .alwah-history-tab:hover {
+  transform: translateX(-2px);
+}
+.alwah-history-tab:hover {
+  background: #047857;
+  color: #ecfdf5;
+  box-shadow: 0 8px 20px -10px rgba(6, 78, 59, 0.7);
+}
+.dark .alwah-history-tab {
+  background: rgba(9, 24, 19, 0.88);
+  color: #6ee7b7;
+  border-color: rgba(110, 231, 183, 0.16);
+}
+
+.alwah-typing-text {
+  animation: alwah-fade-in 320ms ease-out;
+}
+
+/* ---------- Agent workspace: glass composer ---------- */
+/* Kept translucent on every layer so the conversation stays visible behind it. */
+.alwah-composer-glass {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.58), rgba(255, 255, 255, 0.32));
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid rgba(6, 95, 70, 0.14);
+  box-shadow: 0 22px 50px -30px rgba(6, 78, 59, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+.dark .alwah-composer-glass {
+  background: linear-gradient(180deg, rgba(9, 22, 17, 0.62), rgba(9, 22, 17, 0.36));
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 22px 50px -30px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+/* Browsers without backdrop blur get a solid surface instead of muddy translucency. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .alwah-composer-glass {
+    background: rgba(255, 255, 255, 0.97);
+  }
+  .dark .alwah-composer-glass {
+    background: rgba(9, 22, 17, 0.97);
+  }
+}
+
+/* ---------- Agent workspace: glass + polish ---------- */
+.alwah-glass {
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(15, 27, 23, 0.07);
+}
+.dark .alwah-glass {
+  background: rgba(10, 23, 18, 0.72);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.alwah-chip {
+  transition: transform 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+.alwah-chip:hover {
+  transform: translateY(-1px);
+}
+
+.alwah-sheen {
+  position: relative;
+  overflow: hidden;
+}
+.alwah-sheen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(120deg, transparent 30%, rgba(255, 255, 255, 0.35) 50%, transparent 70%);
+  transform: translateX(-120%);
+  animation: alwah-sheen 5.5s ease-in-out infinite;
+}
+@keyframes alwah-sheen {
+  0%, 70% { transform: translateX(-120%); }
+  100% { transform: translateX(120%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .alwah-history-drawer { transition: none; }
+  .alwah-sheen::after { animation: none; }
+}
+
+/* ---------- Generative UI (agent-rendered blocks) ---------- */
+.alwah-genui {
+  animation: alwah-fade-up 260ms ease-out;
+}
+.alwah-genui-node {
+  animation: alwah-fade-in 240ms ease-out;
+}
+/* Charts and tables must never overflow the conversation column. */
+.alwah-genui table {
+  min-width: 100%;
+}
+
+/* ---------- Academy identity banner ---------- */
+.alwah-academy-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 24px;
+  padding: 18px 20px 16px;
+  color: #ECFDF5;
+  background:
+    radial-gradient(120% 160% at 100% 0%, rgba(16, 185, 129, 0.28) 0%, transparent 55%),
+    radial-gradient(90% 130% at 0% 100%, rgba(201, 161, 74, 0.22) 0%, transparent 58%),
+    linear-gradient(135deg, #04231A 0%, #064E3B 52%, #0A6B52 100%);
+  box-shadow:
+    0 26px 60px -34px rgba(4, 35, 26, 0.75),
+    0 2px 0 0 rgba(255, 255, 255, 0.06) inset,
+    0 0 0 1px rgba(201, 161, 74, 0.28);
+}
+.dark .alwah-academy-hero {
+  background:
+    radial-gradient(120% 160% at 100% 0%, rgba(16, 185, 129, 0.32) 0%, transparent 55%),
+    radial-gradient(90% 130% at 0% 100%, rgba(212, 176, 95, 0.2) 0%, transparent 58%),
+    linear-gradient(135deg, #04150F 0%, #053A2C 55%, #075243 100%);
+  box-shadow:
+    0 26px 70px -30px rgba(0, 0, 0, 0.85),
+    0 1px 0 0 rgba(255, 255, 255, 0.05) inset,
+    0 0 0 1px rgba(212, 176, 95, 0.24);
+}
+.alwah-banner-pattern {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: rgba(236, 253, 245, 0.5);
+  opacity: 0.07;
+  pointer-events: none;
+  mask-image: radial-gradient(120% 120% at 100% 0%, #000 0%, transparent 72%);
+  -webkit-mask-image: radial-gradient(120% 120% at 100% 0%, #000 0%, transparent 72%);
+}
+.alwah-academy-hero-glow {
+  position: absolute;
+  inset-inline-end: -60px;
+  top: -70px;
+  width: 260px;
+  height: 260px;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(201, 161, 74, 0.35) 0%, transparent 68%);
+  filter: blur(6px);
+  pointer-events: none;
+}
+.alwah-academy-hero-logo {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 6px;
+  border-radius: 999px;
+  background: linear-gradient(145deg, rgba(201, 161, 74, 0.35), rgba(6, 78, 59, 0.25));
+  box-shadow:
+    0 0 0 1px rgba(230, 197, 116, 0.45),
+    0 18px 34px -18px rgba(0, 0, 0, 0.7);
+}
+.alwah-academy-hero-logo::after {
+  content: '';
+  position: absolute;
+  inset: -10px;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(230, 197, 116, 0.28) 0%, transparent 70%);
+  pointer-events: none;
+}
+.alwah-academy-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #E6C574;
+}
+.alwah-academy-hero-title {
+  margin-top: 3px;
+  font-size: clamp(22px, 3.4vw, 32px);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  background: linear-gradient(96deg, #FFFFFF 8%, #F6E7BE 46%, #E6C574 82%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+}
+.alwah-academy-date {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  border: 1px solid rgba(230, 197, 116, 0.35);
+  background: rgba(4, 35, 26, 0.35);
+  padding: 3px 10px;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #F6E7BE;
+  backdrop-filter: blur(6px);
+}
+.alwah-academy-hairline {
+  position: relative;
+  margin-top: 14px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(230, 197, 116, 0.55), transparent);
+}
+
+/* Sidebar academy plate */
+.alwah-academy-plate {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow: hidden;
+  border-radius: 16px;
+  padding: 8px 10px;
+  color: #ECFDF5;
+  background:
+    radial-gradient(120% 140% at 100% 0%, rgba(16, 185, 129, 0.3) 0%, transparent 60%),
+    linear-gradient(135deg, #05301F 0%, #064E3B 60%, #0A6B52 100%);
+  box-shadow:
+    0 14px 30px -22px rgba(4, 35, 26, 0.9),
+    0 0 0 1px rgba(201, 161, 74, 0.3);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+.alwah-academy-plate:hover {
+  transform: translateY(-1px);
+  box-shadow:
+    0 18px 36px -22px rgba(4, 35, 26, 0.95),
+    0 0 0 1px rgba(230, 197, 116, 0.5);
+}
+.dark .alwah-academy-plate {
+  background:
+    radial-gradient(120% 140% at 100% 0%, rgba(16, 185, 129, 0.32) 0%, transparent 60%),
+    linear-gradient(135deg, #04150F 0%, #053A2C 62%, #075243 100%);
+}
+.alwah-academy-plate-collapsed {
+  justify-content: center;
+  padding: 8px;
+}
+.alwah-academy-plate-logo {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: 999px;
+  box-shadow: 0 0 0 1px rgba(230, 197, 116, 0.4);
+}
+.alwah-academy-name {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  background: linear-gradient(96deg, #FFFFFF 10%, #F6E7BE 55%, #E6C574 90%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.alwah-academy-plate-sheen {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.14) 46%, transparent 62%);
+  transform: translateX(-120%);
+  transition: transform 0.9s ease;
+  pointer-events: none;
+}
+.alwah-academy-plate:hover .alwah-academy-plate-sheen {
+  transform: translateX(120%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .alwah-academy-plate,
+  .alwah-academy-plate-sheen {
+    transition: none;
+  }
+}
+
+.alwah-academy-verse {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding-inline: 28px;
+  border-inline: 1px solid rgba(230, 197, 116, 0.22);
+}
+.alwah-academy-verse-text {
+  font-family: 'Amiri Quran', 'Traditional Arabic', 'Scheherazade New', serif;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.7;
+  color: #F6E7BE;
+  text-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+.alwah-academy-verse-ref {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: rgba(230, 197, 116, 0.75);
+}
+
+/* ---------- GenUI media nodes ---------- */
+.alwah-genui-track {
+  scrollbar-width: thin;
+}
+.alwah-genui-track::-webkit-scrollbar {
+  height: 5px;
+}
+.alwah-genui-track::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(6, 95, 70, 0.22);
+}
+.alwah-genui-flip {
+  transition: background-color 0.25s ease, transform 0.25s ease;
+}
+.alwah-genui-flip:active {
+  transform: scale(0.99);
 }

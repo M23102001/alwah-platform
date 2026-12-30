@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { securityHeaders, strictCors } from './middlewares/security';
 import { adminRoutes } from './routes/admin.routes';
 import { aiAdminRoutes } from './routes/ai-admin.routes';
+import { aiPlatformRoutes } from './routes/ai-platform.routes';
 import { aiRoutes } from './routes/ai.routes';
 import { authRoutes } from './routes/auth.routes';
 import { competitionRoutes } from './routes/competitions.routes';
@@ -37,6 +38,7 @@ app.get('/api/health', (c) =>
 app.route('/api/auth', authRoutes);
 app.route('/api/ai', aiRoutes);
 app.route('/api/ai-admin', aiAdminRoutes);
+app.route('/api/ai', aiPlatformRoutes);
 app.route('/api/parent', parentRoutes);
 app.route('/api/competitions', competitionRoutes);
 app.route('/api/admin', adminRoutes);

@@ -5,3 +5,5 @@ dist/
 .DS_Store
 video-production/*.mp4
 video-production/temp_*/
+backend/wrangler.log
+backend/.tmp/

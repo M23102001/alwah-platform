@@ -23,6 +23,11 @@ import { TeacherSalaryPage } from './pages/TeacherSalaryPage';
 import { TeacherTimetablePage } from './pages/TeacherTimetablePage';
 import { AdminBooksPage } from './pages/admin/AdminBooksPage';
 import { AdminBotControlPage } from './pages/admin/AdminBotControlPage';
+import { AdminAiComponentsPage } from './pages/admin/AdminAiComponentsPage';
+import { AdminAiProvidersPage } from './pages/admin/AdminAiProvidersPage';
+import { AdminAiModelsPage } from './pages/admin/AdminAiModelsPage';
+import { AdminAiRoutingPage } from './pages/admin/AdminAiRoutingPage';
+import { AdminAiUsagePage } from './pages/admin/AdminAiUsagePage';
 import { AdminCertificatesPage } from './pages/admin/AdminCertificatesPage';
 import { AdminClassesPage } from './pages/admin/AdminClassesPage';
 import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
@@ -240,6 +245,46 @@ export function App() {
               element={
                 <RoleGuard allowedRoles={['admin']}>
                   <AdminBotControlPage />
+                </RoleGuard>
+              }
+            />
+            <Route
+              path="/admin/ai-components"
+              element={
+                <RoleGuard allowedRoles={['admin']}>
+                  <AdminAiComponentsPage />
+                </RoleGuard>
+              }
+            />
+            <Route
+              path="/admin/ai-providers"
+              element={
+                <RoleGuard allowedRoles={['admin']}>
+                  <AdminAiProvidersPage />
+                </RoleGuard>
+              }
+            />
+            <Route
+              path="/admin/ai-models"
+              element={
+                <RoleGuard allowedRoles={['admin']}>
+                  <AdminAiModelsPage />
+                </RoleGuard>
+              }
+            />
+            <Route
+              path="/admin/ai-routing"
+              element={
+                <RoleGuard allowedRoles={['admin']}>
+                  <AdminAiRoutingPage />
+                </RoleGuard>
+              }
+            />
+            <Route
+              path="/admin/ai-usage"
+              element={
+                <RoleGuard allowedRoles={['admin']}>
+                  <AdminAiUsagePage />
                 </RoleGuard>
               }
             />

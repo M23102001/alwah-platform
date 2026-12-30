@@ -4,6 +4,7 @@ import { ArrowDownLeft, ArrowUpRight, GraduationCap, Users, UserCheck, UserX, Vi
 import { Badge, Button, Card, Input, Skeleton, StatCard } from '../../components/ui';
 import { useThemeAndLang } from '../../hooks/useThemeAndLang';
 import { DashboardLayout } from '../../layouts/DashboardLayout';
+import { AcademyBanner } from '../../components/AcademyBanner';
 import { adminApi } from '../../services/admin.api';
 import { teacherApi } from '../../services/teacher.api';
 import type { AdminKpis, DailyAttendanceResponse } from '../../types';
@@ -66,6 +67,8 @@ export function AdminDashboardPage() {
   return (
     <DashboardLayout>
       <div className="space-y-6">
+        <AcademyBanner variant="hero" />
+
         {/* Executive Command Header */}
         <div className="flex flex-wrap items-end justify-between gap-4 pb-5 border-b border-black/6 dark:border-emerald-200/10">
           <div className="space-y-1">
@@ -73,9 +76,9 @@ export function AdminDashboardPage() {
               <span className="w-1.5 h-1.5 rounded-full bg-[#C9A14A]" />
               {isAr ? 'مركز القيادة التنفيذي' : 'Executive Overview'}
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-[#0F1B17] dark:text-[#F3F1EA] tracking-tight">
-              {isAr ? 'لوحة إدارة أكاديمية أَلْوَاح' : 'Alwah Academy Dashboard'}
-            </h1>
+            <h2 className="text-xl sm:text-2xl font-bold text-[#0F1B17] dark:text-[#F3F1EA] tracking-tight">
+              {isAr ? 'لوحة القيادة التنفيذية' : 'Executive dashboard'}
+            </h2>
             <p className="text-xs sm:text-sm text-[#5E6D67] dark:text-[#8FA39B]">
               {isAr ? 'متابعة مؤشرات الأداء، الحضور اليومي، والوضع المالي في مكان واحد' : 'Live KPIs, daily attendance, and financial snapshot'}
             </p>

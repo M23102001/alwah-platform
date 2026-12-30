@@ -1,0 +1,80 @@
+# AGENTS.md — Alwah platform (أكاديمية أَلْوَاح)
+
+## Stack
+- Backend: Cloudflare Workers + Hono + TypeScript + D1 (`backend/`), wrangler dev on port 12000 serving `frontend/dist`.
+- Frontend: React + TS + Tailwind + Vite (`frontend/`).
+- Auth: cookie session, roles `admin | teacher | student | parent`.
+- TypeScript is strict: `strict`, `noUncheckedIndexedAccess`, `noImplicitReturns` in backend.
+
+## Commands
+- Typecheck: `cd backend && npx tsc --noEmit` · `cd frontend && npx tsc --noEmit`
+- Build: `cd frontend && npm run build` (emits `dist/`, served by wrangler)
+- Tests: `cd backend && npm run test:ai` (routing) · `npm run test:genui` (GenUI validator) · `npm run test:e2e` (API end-to-end, needs the dev server)
+- Dev server: `cd backend && npx wrangler dev -c wrangler.local.toml --port 12000 --ip 0.0.0.0`
+- Local D1 file: `backend/.wrangler/state/v3/d1/miniflare-D1DatabaseObject/*.sqlite`
+  - `wrangler d1 execute --file` fails with `SQLITE_TOOBIG` for large seeds (Quran JSON); write directly with `python3` + `sqlite3` while the dev server is stopped.
+
+## AI platform (multi-provider: routing, failover, usage)
+- Modules under `backend/src/services/ai/`:
+  - `providers.ts` — CRUD for `ai_providers` (protocol `openai | anthropic | gemini`, base URL, key, status). Keys are encrypted at rest with `AI_SECRET_KEY` (AES-GCM; falls back to a `JWT_SECRET`-derived key, flagged as weak); API responses only expose `hasKey` + a fingerprint, never the key.
+  - `adapters.ts` — provider discovery (`GET /models` normalised across the three protocols), `classifyPricing` (`free` only when both input and output are exactly 0; missing pricing is `unknown`, never `free`), `inferCapabilities` from the model id.
+  - `models.ts` — the `ai_models` catalogue (enable/disable, favourite, manual add, test, price labels).
+  - `classify.ts` — `analyzeTask()`: deterministic task profile (`quick_qa | analysis | coding | vision | research | planning | summarize | translation`, complexity, needsVision/Tools/LongContext/Reasoning). No model call.
+  - `router.ts` — `rankCandidates()` scores every eligible model on quality, price, latency and measured reliability with per-mode weights (`auto | fast | quality | economy | free | manual`). Price is one signal, never the deciding one; `manual` pins the chosen model first and keeps ranked fallbacks behind it.
+  - `circuit.ts` — per-provider breaker in `ai_provider_health` (`FAILURE_THRESHOLD = 3`, `OPEN_MS = 60s`); an open breaker hides the provider until `nextProbeAt`, then one probe is allowed.
+  - `orchestrator.ts` — `executeWithFailover()`: classify → rank → call → classify failure (`server | rate_limit | timeout | auth | network`) → switch. Auth failures never fail over (a bad key must be fixed, not routed around); `policy.maxSwitches`, `timeoutMs`, `retryDelayMs`, cost caps and budget apply. Also owns the routing policy (`ai_routing_policy`) and `previewRouting()`.
+  - `usage.ts` — per-request ledger (`ai_usage`) feeding the usage page: tokens, latency, cost (only when a price is known), failover log.
+- Agent bridge: `backend/src/services/ai/agent-bridge.ts` exposes the orchestrator to the agent engine as Gemini-shaped parts, so tool-calling, GenUI and SSE stay unchanged.
+- Endpoints (all under `/api/ai`, admin only except `routing/preview`):
+  `GET|POST /providers`, `GET|PUT|DELETE /providers/:id`, `POST /providers/:id/test`, `POST /providers/:id/models/discover`, `POST /providers/:id/models/sync`, `POST /providers/:id/health/reset`, `GET /providers/health`,
+  `GET /models`, `POST /models`, `PUT|DELETE /models/:id`, `POST /models/:id/test`,
+  `GET|PUT /routing`, `POST /routing/preview`, `GET /usage/summary`, `GET /usage/failovers`.
+- Security: admin-only + `apiRateLimit` (`ai-platform` bucket), SSRF guard in `services/ai/ssrf.ts` (private + `http:` blocked unless `AI_ALLOW_PRIVATE_URLS=1`, which is a local-dev-only flag), every mutation writes `audit_logs` (`AI_PROVIDER_*`, `AI_MODEL_TEST`, `AI_ROUTING_UPDATE`, `AI_BREAKER_RESET`).
+- UI: `/admin/ai-providers`, `/admin/ai-models`, `/admin/ai-routing`, `/admin/ai-usage` (`frontend/src/pages/admin/AdminAi*.tsx` + `AiAdminTabs.tsx`, client in `services/aiPlatform.api.ts`). The assistant message header shows the provider that actually answered (e.g. `Failover B`), and a failover step appears in the timeline when a switch happened.
+- `npm run test:e2e` is self-contained: it starts a throwaway OpenAI-compatible provider on `127.0.0.1`, syncs + pins it through the routing policy, runs the agent twice (normal model and a model stuck in a tool loop), asserts one executed step per run, GenUI blocks, reported provider, usage ledger growth and audit entries, then restores the policy and deletes the provider. It needs `AI_ALLOW_PRIVATE_URLS=1` on the dev server (the SSRF guard rejects loopback base URLs otherwise), so it cannot run against production.
+- Tests: `cd backend && npm run test:ai` (esbuild bundle + node, no framework) covers pricing classification, capability inference, task profiling, ranking (free-only, breaker, manual pinning, capability filters) and breaker windows.
+
+## AI agent (page `/assistant`)
+- `backend/src/services/agent/tools.ts` — tool registry; each tool = real D1 query + `summary` (shown in the UI operation card) + `forModel` (markdown for the LLM).
+- `backend/src/services/agent/engine.ts` — `runAgent()` emits SSE events (`start`, `plan`, `step`, `delta`, `done`, `error`).
+  - Gemini function-calling loop (`gemini-2.5-flash`) when `GEMINI_API_KEY` is set; the model writes each operation title.
+  - Local deterministic planner + composer fallback (no key) so the page always works; Workers AI (`AI` binding) optionally rewrites the answer.
+  - `visionBlocked` guard: attachments without OCR engine produce an explanation instead of random tools.
+  - Duplicate-call guard: identical `name + args` calls replay the stored tool result instead of re-querying D1, and after `MAX_REPEATED_CALLS` (2) the loop stops and asks the model for the final answer — a model stuck in a tool loop can no longer emit the same operation card five times. Repeated `render_ui` payloads are rendered once.
+- `backend/src/services/agent/vision.ts` — OCR for images/PDF (Gemini inline data, else Workers AI vision for images only).
+- `frontend/src/services/ocr.client.ts` — browser OCR fallback used when no server key exists: Tesseract.js (`ara` for Arabic UI, `eng` otherwise) for images, bundled `pdfjs-dist` for text PDFs (scanned pages fall back to Tesseract). PDF text is reversed/NFKC-normalized because Chrome/Word write Arabic glyphs in visual order. Extracted text travels in `attachments[].text` (`provider: 'browser'`).
+- `knowledge_search` tool uses `instr(lower(...))` instead of `LIKE` — D1 rejects long Arabic LIKE patterns with `LIKE or GLOB pattern too complex`.
+- Endpoints: `POST /api/ai/agent` (SSE, emits `start|plan|step|suggestions|delta|done|error`), `POST /api/ai/ocr`, `GET /api/ai/status`, `GET /api/ai/tools`.
+- Frontend: `frontend/src/pages/AssistantPage.tsx` + `frontend/src/components/ai/*`:
+  - `Avatar.tsx` / `ProfileDialog.tsx` + `hooks/useAgentPreferences.ts` — user & agent avatars (gradient, emoji, uploaded photo), stored per user.
+  - `HistoryDrawer.tsx` — threads open from an edge tab (`alwah-history-drawer`, `alwah-history-tab`). Both are pinned to the inline-end edge with `[dir='rtl']` / `[dir='ltr']` rules in `index.css`, so the tab sits on the left in Arabic and on the right in English; chat itself stays full width.
+  - `OperationsTimeline.tsx` — stage-by-stage view (only the running operation is expanded, with spinner + live timer), narration line for the last finished stage, progress bar, raw tool output panel with copy, and **auto-collapse ~1.2s after the run finishes**. AI messages render full width with no avatar.
+  - `MessageActions.tsx` — per-message options (copy, edit & resend, quote, regenerate, read aloud via speechSynthesis, 👍/👎, export, delete).
+  - `CommandPalette.tsx` (Ctrl/⌘+K), `ToolsDrawer.tsx` (live `/api/ai/tools` catalog), `Composer.tsx` (attachments, OCR, voice input).
+  - Threads persist in `localStorage` under `alwah_agent_threads_v2:<userId>` with attachment payloads stripped.
+- `DashboardLayout` renders `/assistant` edge-to-edge (`p-0`, no `max-w-7xl`) so the workspace fills the viewport.
+- The composer floats over the conversation (`alwah-composer-glass`: translucent gradient + `backdrop-filter`, solid fallback under `@supports not`). Every layer inside it must stay translucent or the messages behind it disappear; the scroll container carries `pb-[190px]` so the last message can always clear it.
+- Animations/utilities live at the end of `frontend/src/index.css` (`alwah-fade-up`, `alwah-aurora-blob`, `alwah-thread-drawer`, …).
+
+## Generative UI (GenUI)
+- Protocol: `backend/src/services/genui/blocks.ts` — a declarative tree of typed nodes (`kpi`, `bar`, `donut`, `line`, `table`, `timeline`, `checklist`, `progress`, `callout`, `cards`, `tabs`, `kv`, `code`, `actions`, `form`, `heading`, `text`, `carousel`, `gallery`, `flow`, `quiz`, `flashcards`, `math`, `file`). No HTML/CSS/JS ever reaches the browser; unknown or malformed nodes are dropped by `sanitizeBlocks()` (limits in `GENUI_LIMITS`: 40 nodes, depth 3, 200 rows, 96 KB payload).
+- Producers:
+  - Deterministic — `backend/src/services/genui/from-tools.ts` maps real D1 tool results to blocks; tools return them as `ToolResult.ui`. The model never supplies the numbers.
+  - LLM-driven — the Gemini path exposes a `render_ui` tool taking `blocks_json`; the engine parses, sanitizes and emits. Invalid JSON gets an error response so the model falls back to Markdown.
+- Transport: SSE event `{type:'ui', id, source, blocks}`; the client appends blocks to the message (`ChatMessage.blocks`) and persists them with the thread.
+- Rendering: `frontend/src/components/genui/` — `GenUiRenderer` (per-node error boundary + text fallback) → `registry.tsx` (type → component) → `charts.tsx` (inline SVG, no chart dependency), `DataTable.tsx` (sort/search/pagination/CSV with BOM), `interactive.tsx` (checklist, form, actions, cards), `media.tsx` (carousel, gallery + lightbox, flow, quiz, flashcards, `MathExpression`, file card).
+- Media safety: `gallery`/`file` URLs pass `safeUrl()` — only `http(s)://`, root-relative `/…` and `data:image/(png|jpeg|webp|gif);base64` survive; `quiz` is rejected unless exactly one option is marked `correct`. `math` renders a LaTeX subset (fractions, roots, scripts, Greek) to React nodes, never HTML.
+- Catalogue: `/admin/ai-components` (`AdminAiComponentsPage`) renders every node type through the real registry with an action echo — use it to eyeball a component change without seeding a conversation.
+- Interactions return as structured turns: `GenUiAction` is either `{kind:'prompt'}` (quick reply) or `{kind:'state'}` (component state serialized into the next user message), handled by `handleGenUiAction` in `AssistantPage.tsx`.
+- Test hooks: `.alwah-genui-node` (one per rendered block, with `data-genui-type`) and `li[data-agent-step]` (operation cards) — use them in Playwright checks.
+- Tests: `npm run test:genui` in `backend/` (node --experimental-strip-types, no framework) covers the validator — unknown types, hostile strings, `javascript:` links, row/depth/payload limits.
+
+## Layout rules (scrolling)
+- Two-column pages scroll each column on its own instead of scrolling the whole page:
+  - `/login`: `lg:h-dvh lg:overflow-hidden` on the grid, the hero column scrolls, the form column scrolls inside `lg:pt-10` (keeps the theme/lang buttons pinned).
+  - `AdminBotControlPage`: the add-forms are `lg:sticky lg:top-24 lg:self-start` next to the long lists.
+
+## Conventions
+- RTL-first: use logical utilities (`ms-*`, `me-*`, `start-*`, `end-*`, `ps-*`, `pe-*`).
+- Arabic UI copy uses Egyptian-friendly MSA; API messages are Arabic too.
+- All user-facing numbers must come from D1 queries — never hardcode demo values in the agent.
