@@ -514,6 +514,7 @@ export function SessionRoomPage({
               key={moqAttempt}
               roomSlug={session.room_slug}
               displayName={activeDisplayName}
+              isAr={isAr}
               sessionTitle={session.title}
               isModerator={isModerator}
               onLeave={handleLeave}

@@ -47,6 +47,7 @@ export function MoqMeeting({
   roomSlug,
   displayName,
   isModerator = false,
+  isAr = true,
   sessionTitle,
   onLeave,
   onParticipantsChange,
@@ -57,6 +58,7 @@ export function MoqMeeting({
   roomSlug: string;
   displayName: string;
   isModerator?: boolean;
+  isAr?: boolean;
   sessionTitle?: string;
   onLeave: () => void;
   onParticipantsChange?: (participants: MoqParticipant[]) => void;
@@ -303,7 +305,7 @@ export function MoqMeeting({
           </div>
 
           {tiles.map(([id, remote]) => (
-            <RemoteTile key={String(id)} remote={remote} identity={String(id)} />
+            <RemoteTile key={String(id)} remote={remote} identity={String(id)} isAr={isAr} />
           ))}
 
           {tiles.length === 0 && (
@@ -356,9 +358,12 @@ function dockBtn(active: boolean, activeClass: string): string {
   }`;
 }
 
-function RemoteTile({ remote, identity }: { remote: Remote; identity: string }) {
+function RemoteTile({ remote, identity, isAr }: { remote: Remote; identity: string; isAr: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [name, setName] = useState(() => remote.user.name.peek() ?? identity);
+  const [playing, setPlaying] = useState(false);
+  const [sourceError, setSourceError] = useState<string | null>(null);
+  const [codec, setCodec] = useState<string | null>(null);
 
   useEffect(() => {
     setName(remote.user.name.peek() ?? identity);
@@ -366,11 +371,54 @@ function RemoteTile({ remote, identity }: { remote: Remote; identity: string }) 
   }, [identity, remote]);
 
   useEffect(() => {
+    // The player is built as the member's catalog arrives, so its outputs are absent (and some
+    // getters throw) until then. Never let a half-built player take the room down.
+    type GetterLike<T> = { peek(): T; subscribe(cb: (value: T) => void): () => void };
+    let stops: Array<() => void> = [];
+    try {
+      const player = (remote.out.camera.peek() as unknown as {
+        player?: { video?: { source?: { out?: Record<string, unknown> } } };
+      } | undefined)?.player;
+      const out = player?.video?.source?.out as
+        | { track?: GetterLike<string | undefined>; error?: GetterLike<Error | undefined>; config?: GetterLike<{ codec?: string } | undefined> }
+        | undefined;
+      if (!out?.track) {
+        setPlaying(false);
+        return;
+      }
+      setPlaying(Boolean(out.track.peek()));
+      stops.push(out.track.subscribe((value) => setPlaying(Boolean(value))));
+      if (out.error) {
+        setSourceError(out.error.peek()?.message ?? null);
+        stops.push(out.error.subscribe((value) => setSourceError(value?.message ?? null)));
+      }
+      if (out.config) {
+        stops.push(out.config.subscribe((value) => setCodec(value?.codec ?? null)));
+      }
+    } catch {
+      setPlaying(false);
+    }
+    return () => stops.forEach((stop) => stop());
+  }, [remote]);
+
+  useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     // `subscribe` reports changes only, so paint the member that already exists too.
-    const attach = (member: { canvas: { set(value: HTMLCanvasElement | undefined): void } } | undefined) => {
-      if (member) member.canvas.set(canvas);
+    // Drawing a VideoFrame through WebGPU turns green on a range of GPU drivers, and the room
+    // cannot tell a mis-painted frame from a real one. Canvas2D is the same picture for a camera
+    // tile, so it is the default; `localStorage.alwah.renderer = 'auto'` opts back in.
+    const backend = localStorage.getItem('alwah.renderer') === 'auto' ? 'auto' : '2d';
+    const attach = (member: { canvas: { set(value: HTMLCanvasElement | undefined): void }; player?: unknown } | undefined) => {
+      if (!member) return;
+      try {
+        const input = (member.player as { renderer?: { in?: { backend?: { set(value: string): void } } } } | undefined)
+          ?.renderer?.in?.backend;
+        input?.set(backend);
+      } catch {
+        // The player is not built yet; its default backend stands for this canvas.
+      }
+      member.canvas.set(canvas);
     };
     attach(remote.out.camera.peek());
     const unsubscribe = remote.out.camera.subscribe(attach);
@@ -383,8 +431,27 @@ function RemoteTile({ remote, identity }: { remote: Remote; identity: string }) 
   return (
     <div className="relative aspect-video overflow-hidden rounded-2xl border border-white/10 bg-black" data-testid={`moq-remote-${identity}`}>
       <canvas ref={canvasRef} className="h-full w-full object-cover" />
+      {/* An undecoded or unsubscribed camera leaves the canvas blank, which reads as a green
+          rectangle on some GPUs; cover it until a frame is actually painted. */}
+      {!playing && (
+        <div className="absolute inset-0 grid place-items-center bg-[#0B1412] px-4 text-center">
+          <div>
+            <div className="mx-auto mb-2 grid h-11 w-11 place-items-center rounded-full bg-white/10 text-sm font-bold text-white">
+              {(name || identity).slice(0, 1)}
+            </div>
+            <p className="text-[11px] text-[#8FA39B]">
+              {sourceError
+                ? `${isAr ? 'تعذّر فك ترميز الصورة' : 'Cannot decode'}: ${sourceError.slice(0, 60)}`
+                : isAr
+                  ? 'بانتظار صورة الكاميرا…'
+                  : 'Waiting for camera…'}
+            </p>
+          </div>
+        </div>
+      )}
       <span className="absolute start-2 top-2 rounded bg-black/60 px-2 py-0.5 text-[11px] font-bold">
         {name}
+        {codec ? <span className="ms-1 text-[10px] font-normal text-slate-400">{codec.split('.')[0]}</span> : null}
       </span>
     </div>
   );
