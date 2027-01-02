@@ -167,7 +167,7 @@ export function MoqMeeting({
         timers.push(
           window.setTimeout(() => {
             if (!reached && !cancelled) fail('relay unreachable');
-          }, 9000),
+          }, 4000),
         );
       } catch (err) {
         fail(err instanceof Error ? err.message : 'connect failed');

@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { apiRateLimit } from '../middlewares/rateLimit';
-import { authorizeMoqSession, type MoqAuthRequest } from '../services/moq.service';
+import { authorizeMoqSession, moqConfig, relayReachableFrom, type MoqAuthRequest } from '../services/moq.service';
 import type { Bindings, Variables } from '../types/env';
 import { ok } from '../utils/response';
 
@@ -27,10 +27,12 @@ moqRoutes.post('/auth', apiRateLimit({ bucket: 'moq-auth', max: 240, windowMs: 6
 });
 
 /** Health probe for the client's transport negotiation. */
-moqRoutes.get('/config', (c) =>
-  ok(c, {
-    enabled: Boolean(c.env.MOQ_RELAY_URL),
-    relay: c.env.MOQ_RELAY_URL ?? null,
-    certHash: c.env.MOQ_CERT_HASH ?? null,
-  })
-);
+moqRoutes.get('/config', (c) => {
+  const config = moqConfig(c.env);
+  const enabled = config.enabled && relayReachableFrom(config.relay, c.req.header('host'));
+  return ok(c, {
+    enabled,
+    relay: enabled ? config.relay : null,
+    certHash: enabled ? config.certHash : null,
+  });
+});

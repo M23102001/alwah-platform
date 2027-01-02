@@ -86,6 +86,7 @@
 - All user-facing numbers must come from D1 queries — never hardcode demo values in the agent.
 
 ## Alwah Connect (MoQ media transport)
+- `MOQ_RELAY_URL` pointing at loopback (`127.0.0.1`, `localhost`) is only reachable from the machine running the app. `relayReachableFrom()` in `moq.service.ts` makes `/api/moq/config` report `enabled: false` for remote browsers, so the room opens on WebRTC instead of stalling on a dead relay.
 - `/session/:roomSlug` runs its live media over a self-hosted MoQ relay when `MOQ_RELAY_URL` is set: `frontend/src/modules/alwah-connect/MoqMeeting.tsx` (RTL tiles, mic/camera dock), fallback to the WebRTC mesh in `JitsiMeeting.tsx`. A moderator can flip the header transport pill; the choice is per room, not per user.
 - Auth is two-sided and must stay that way: `POST /api/sessions/:slug/moq-token` (signed-in participants only) mints an HS256 token scoped to `alwah/<slug>/u<id>`, and the relay calls `POST /api/moq/auth` on every session event, where `backend/src/services/moq.service.ts` re-checks the token, the publish prefix and the room's `is_active` row. Guests are excluded on purpose — MoQ has no lobby, so they stay on WebRTC.
 - Relay config lives in `backend/.dev.vars` / `wrangler.toml`: `MOQ_RELAY_URL`, `MOQ_CERT_HASH` (dev self-signed pinning), `MOQ_TOKEN_SECRET` (defaults to `JWT_SECRET`). Unset ⇒ `/api/moq/config` reports `enabled: false` and nothing changes for users.

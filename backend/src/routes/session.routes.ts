@@ -9,7 +9,7 @@ import {
 import { optionalAuth, requireAuth } from '../middlewares/auth';
 import { apiRateLimit } from '../middlewares/rateLimit';
 import { requireRole } from '../middlewares/rbac';
-import { issueMoqToken, moqConfig, sanitizeIdentity } from '../services/moq.service';
+import { issueMoqToken, moqConfig, relayReachableFrom, sanitizeIdentity } from '../services/moq.service';
 import { getSessionBySlug } from '../services/session.service';
 import type { Bindings, Variables } from '../types/env';
 import { logAudit } from '../utils/audit';
@@ -173,7 +173,7 @@ sessionRoutes.post(
   async (c) => {
     const slug = c.req.param('slug');
     const config = moqConfig(c.env);
-    if (!config.enabled) {
+    if (!config.enabled || !relayReachableFrom(config.relay, c.req.header('host'))) {
       return ok(c, { enabled: false, relay: null, certHash: null });
     }
 

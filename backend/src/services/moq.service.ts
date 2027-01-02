@@ -51,6 +51,26 @@ export function moqConfig(env: Bindings): MoqConfig {
   };
 }
 
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]', '0.0.0.0']);
+
+/**
+ * A relay bound to loopback is only reachable from the machine running the app. Handing that
+ * URL to a remote browser makes it dial its own localhost, so the client would stall on MoQ
+ * before falling back to WebRTC. Report the relay as disabled instead.
+ */
+export function relayReachableFrom(relay: string | null, requestHost: string | null | undefined): boolean {
+  if (!relay) return false;
+  let relayHost: string;
+  try {
+    relayHost = new URL(relay).hostname.toLowerCase();
+  } catch {
+    return false;
+  }
+  if (!LOOPBACK_HOSTS.has(relayHost)) return true;
+  const host = (requestHost ?? '').split(':')[0]?.toLowerCase() ?? '';
+  return LOOPBACK_HOSTS.has(host);
+}
+
 export function moqRoom(slug: string): string {
   return `alwah/${slug}`;
 }
