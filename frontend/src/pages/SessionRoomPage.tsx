@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowRight,
@@ -18,14 +18,13 @@ import {
   X,
 } from 'lucide-react';
 import { BookReaderModal } from '../components/BookReaderModal';
-import { JitsiMeeting, type RoomSnapshot } from '../components/JitsiMeeting';
 import { MoqMeeting } from '../modules/alwah-connect/MoqMeeting';
 import { MushafReader } from '../components/MushafReader';
 import { SessionGamesPanel, type GameParticipant } from '../components/SessionGamesPanel';
 import { SessionLibraryPanel } from '../components/SessionLibraryPanel';
 import { SessionRecorder } from '../components/SessionRecorder';
 import { SessionStudentEvaluationPanel } from '../components/SessionStudentEvaluationPanel';
-import { Badge, Button, Card, Input, Skeleton } from '../components/ui';
+import { Badge, Button, Card, Skeleton } from '../components/ui';
 import { useAuth } from '../hooks/useAuth';
 import { useThemeAndLang } from '../hooks/useThemeAndLang';
 import { useToast } from '../hooks/useToast';
@@ -64,17 +63,18 @@ export function SessionRoomPage({
   const [mushafSurah, setMushafSurah] = useState<number>(1);
   const [outgoingGameEvent, setOutgoingGameEvent] = useState<{ id: number; data: Record<string, unknown> } | null>(null);
   const [remoteGameEvent, setRemoteGameEvent] = useState<{ id: number; data: Record<string, unknown> } | null>(null);
-  const [remoteStreams, setRemoteStreams] = useState<MediaStream[]>([]);
-  const [transport, setTransport] = useState<'moq' | 'webrtc'>('webrtc');
+  // MoQ delivers remote media as tracks, not MediaStreams, so the recorder only captures the
+  // local microphone until the relay path exposes a stream.
+  const [remoteStreams] = useState<MediaStream[]>([]);
+  const [moqError, setMoqError] = useState<string | null>(null);
+  const [moqAttempt, setMoqAttempt] = useState(0);
   const [roomParticipants, setRoomParticipants] = useState<GameParticipant[]>([]);
 
-  const [guestNameInput, setGuestNameInput] = useState(() => sessionStorage.getItem('alwah_guest_name') ?? '');
-  const [joinedGuestName, setJoinedGuestName] = useState<string>(() => sessionStorage.getItem('alwah_guest_name') ?? '');
   const [copiedLink, setCopiedLink] = useState(false);
 
   const isModerator = user?.role === 'admin' || user?.role === 'teacher';
-  const activeDisplayName = user?.name ?? joinedGuestName;
-  const canEnterRoom = Boolean(user || joinedGuestName);
+  const activeDisplayName = user?.name ?? '';
+  const canEnterRoom = Boolean(user);
 
   const copySessionLink = async () => {
     if (!roomSlug) return;
@@ -89,82 +89,10 @@ export function SessionRoomPage({
     }
   };
 
+  // Sync events used to ride the WebRTC data channel; MoQ has no equivalent wired yet, so these
+  // stay local until the room state moves onto a MoQ JSON track.
   const emitGameSync = (data: Record<string, unknown>) => {
     setOutgoingGameEvent({ id: Date.now() + Math.random(), data });
-  };
-
-  const handleRoomSnapshot = (state: RoomSnapshot) => {
-    if (typeof state.mushafPage === 'number') setMushafPage(state.mushafPage);
-    if (typeof state.mushafOpen === 'boolean') setShowReadingMushaf(state.mushafOpen);
-    if (typeof state.gameOpen === 'boolean') setShowGames(state.gameOpen);
-    if (state.syncedBook && typeof state.syncedBook === 'object') setSyncedBook(state.syncedBook as BookItem);
-    if (state.gameState && typeof state.gameState === 'object') {
-      setRemoteGameEvent({ id: Date.now() + Math.random(), data: state.gameState as Record<string, unknown> });
-    }
-  };
-
-  const handleRemoteGame = (raw: unknown) => {
-    if (!raw || typeof raw !== 'object') return;
-    const data = raw as Record<string, unknown>;
-    if (data.kind === 'toggle' && typeof data.open === 'boolean') {
-      setShowGames(data.open);
-      return;
-    }
-    if (data.kind === 'reading-mushaf-toggle' && typeof data.open === 'boolean') {
-      setShowReadingMushaf(data.open);
-      if (typeof data.page === 'number') setMushafPage(data.page);
-      return;
-    }
-    if (data.kind === 'reading-mushaf-page' && typeof data.page === 'number') {
-      setShowReadingMushaf(true);
-      setMushafPage(data.page);
-      return;
-    }
-    if (data.kind === 'book-open' && data.book && typeof data.book === 'object') {
-      setSyncedBook(data.book as BookItem);
-      return;
-    }
-    if (data.kind === 'book-close') {
-      setSyncedBook(null);
-      return;
-    }
-    setShowGames(true);
-    setRemoteGameEvent({ id: Date.now() + Math.random(), data });
-  };
-
-  useEffect(() => {
-    let cancelled = false;
-    void fetch('/api/moq/config', { credentials: 'include' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((payload: { data?: { enabled?: boolean } } | null) => {
-        // Guests stay on WebRTC: the relay grants access at connect time, so there is no lobby
-        // where a teacher can admit them.
-        if (!cancelled && payload?.data?.enabled && user) setTransport('moq');
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [user]);
-
-  useEffect(() => {
-    if (!roomSlug) return;
-    sessionApi
-      .getBySlug(roomSlug)
-      .then((res) => setSession(res.session))
-      .catch((err) => setError(err instanceof Error ? err.message : isAr ? 'تعذر تحميل الجلسة' : 'Could not load session'))
-      .finally(() => setLoading(false));
-  }, [roomSlug, isAr]);
-
-  const handleGuestJoin = (e: FormEvent) => {
-    e.preventDefault();
-    const cleaned = guestNameInput.trim();
-    if (!cleaned) {
-      showToast(isAr ? 'يرجى كتابة اسمك للدخول إلى الحلقة' : 'Please enter your name to join', 'error');
-      return;
-    }
-    sessionStorage.setItem('alwah_guest_name', cleaned);
-    setJoinedGuestName(cleaned);
   };
 
   const handleBack = () => {
@@ -180,6 +108,15 @@ export function SessionRoomPage({
       navigate('/login');
     }
   };
+
+  useEffect(() => {
+    if (!roomSlug) return;
+    sessionApi
+      .getBySlug(roomSlug)
+      .then((res) => setSession(res.session))
+      .catch((err) => setError(err instanceof Error ? err.message : isAr ? 'تعذر تحميل الجلسة' : 'Could not load session'))
+      .finally(() => setLoading(false));
+  }, [roomSlug, isAr]);
 
   const handleLeave = () => {
     if (onLeaveSession) {
@@ -425,24 +362,14 @@ export function SessionRoomPage({
 
         <div className="flex shrink-0 items-center gap-2">
           {activeDisplayName && (
-            <button
-              type="button"
-              onClick={() => {
-                if (!isModerator) return;
-                setTransport((current) => (current === 'moq' ? 'webrtc' : 'moq'));
-              }}
-              disabled={!isModerator}
+            <span
               data-testid="transport-pill"
-              title={isAr ? 'نقل الوسائط (MoQ أو WebRTC)' : 'Media transport (MoQ or WebRTC)'}
-              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-bold transition ${
-                transport === 'moq'
-                  ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
-                  : 'bg-slate-800 text-slate-300 border-slate-700'
-              } ${isModerator ? 'cursor-pointer hover:brightness-110' : 'cursor-default'}`}
+              title={isAr ? 'كل الوسائط تُنقل عبر مرحّل MoQ' : 'All media travels through the MoQ relay'}
+              className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-1.5 text-xs font-bold text-emerald-300"
             >
               <Wifi className="w-3.5 h-3.5" />
-              <span>{transport === 'moq' ? 'MoQ' : 'WebRTC'}</span>
-            </button>
+              <span>MoQ</span>
+            </span>
           )}
 
           <button
@@ -515,76 +442,66 @@ export function SessionRoomPage({
               </p>
             </div>
 
-            <form onSubmit={handleGuestJoin} className="space-y-3">
-              <Input
-                label={isAr ? 'اكتب اسمك للدخول إلى الحلقة' : 'Enter your name to join'}
-                placeholder={isAr ? 'مثال: أحمد محمد' : 'e.g. Ahmad Ali'}
-                value={guestNameInput}
-                onChange={(e) => setGuestNameInput(e.target.value)}
-                required
-              />
-              <Button type="submit" className="w-full">
-                <Video className="w-4 h-4" />
-                {isAr ? 'دخول الحلقة الآن' : 'Join Session Now'}
-              </Button>
-            </form>
+            <p className="rounded-xl border border-amber-500/25 bg-amber-500/10 p-3 text-center text-[11px] leading-6 text-amber-200">
+              {isAr
+                ? 'الدخول إلى الحلقة يحتاج حسابًا على المنصة — البث يعمل عبر MoQ ولا يقبل ضيوفًا بلا حساب.'
+                : 'Joining needs an Alwah account — the room streams over MoQ and does not admit anonymous guests.'}
+            </p>
 
-            <div className="text-center pt-2 border-t border-slate-800">
-              <Link to="/login" className="text-xs font-bold text-emerald-400 hover:underline">
-                {isAr ? 'لديك حساب في المنصة؟ سجل الدخول من هنا' : 'Have an account? Sign in here'}
-              </Link>
-            </div>
+            <Link to="/login" className="block">
+              <Button type="button" className="w-full">
+                <Video className="w-4 h-4" />
+                {isAr ? 'تسجيل الدخول للدخول إلى الحلقة' : 'Sign in to join'}
+              </Button>
+            </Link>
           </Card>
         </div>
       ) : session && activeDisplayName ? (
         <>
-          {transport === 'moq' ? (
+          {moqError ? (
+            <div className="flex flex-1 items-center justify-center p-4">
+              <Card className="w-full max-w-md space-y-4 border-slate-800 bg-[#1A1D24] p-6 text-center text-white">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-red-500/15 text-red-300">
+                  <Wifi className="h-6 w-6" />
+                </div>
+                <h2 className="text-lg font-extrabold text-amber-300">
+                  {isAr ? 'تعذّر الاتصال بمرحّل MoQ' : 'Could not reach the MoQ relay'}
+                </h2>
+                <p className="break-words text-xs text-slate-400">{moqError}</p>
+                <p className="text-[11px] leading-6 text-slate-500">
+                  {isAr
+                    ? 'الحلقة تعمل على MoQ فقط — لا يوجد بديل WebRTC. تأكد أن الريلاي يعمل وأن MOQ_RELAY_URL مضبوط.'
+                    : 'This room runs on MoQ only — there is no WebRTC fallback. Check the relay and MOQ_RELAY_URL.'}
+                </p>
+                <Button
+                  type="button"
+                  onClick={() => {
+                    setMoqError(null);
+                    setMoqAttempt((n) => n + 1);
+                  }}
+                >
+                  {isAr ? 'إعادة المحاولة' : 'Retry'}
+                </Button>
+              </Card>
+            </div>
+          ) : (
             <MoqMeeting
+              key={moqAttempt}
               roomSlug={session.room_slug}
               displayName={activeDisplayName}
               sessionTitle={session.title}
               isModerator={isModerator}
               onLeave={handleLeave}
               onParticipantsChange={setRoomParticipants}
-              onUnavailable={(reason) => {
-                setTransport('webrtc');
-                showToast(
-                  isAr
-                    ? `تعذّر الاتصال بمرحّل MoQ (${reason}) — تم التحويل إلى WebRTC`
-                    : `MoQ relay unavailable (${reason}) — switched to WebRTC`
-                );
-              }}
+              onUnavailable={setMoqError}
               sidePanel={sidePanelNode}
-              extraBottomTools={sessionTools}
-            />
-          ) : (
-          <JitsiMeeting
-            roomSlug={session.room_slug}
-            displayName={activeDisplayName}
-            sessionTitle={session.title}
-            isModerator={isModerator}
-            outgoingGameEvent={outgoingGameEvent}
-            onRemoteGameEvent={handleRemoteGame}
-            onRoomSnapshot={handleRoomSnapshot}
-            onRemoteStreamsChange={setRemoteStreams}
-            onParticipantsChange={setRoomParticipants}
-            onLeave={handleLeave}
-            onEndSession={isModerator ? handleEndSessionForAll : undefined}
-            sidePanel={sidePanelNode}
-            extraBottomTools={
-              <>
-                <SessionRecorder sessionTitle={session.title} remoteStreams={remoteStreams} />
-                {sessionTools}
-              </>
-            }
-            onPeerJoined={() => {
-              if (isModerator) {
-                if (showGames) emitGameSync({ kind: 'toggle', open: true });
-                if (showReadingMushaf) emitGameSync({ kind: 'reading-mushaf-toggle', open: true, page: mushafPage });
-                if (syncedBook) emitGameSync({ kind: 'book-open', book: syncedBook });
+              extraBottomTools={
+                <>
+                  <SessionRecorder sessionTitle={session.title} remoteStreams={remoteStreams} />
+                  {sessionTools}
+                </>
               }
-            }}
-          />
+            />
           )}
 
           {!showLibrary && syncedBook && (
