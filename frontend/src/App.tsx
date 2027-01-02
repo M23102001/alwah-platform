@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { MobileBackHandler } from './components/MobileBackHandler';
 import { PersistentSessionHost } from './components/PersistentSessionHost';
+import { MoqPocPage } from './modules/alwah-connect/poc/MoqPocPage';
 import { PwaInstallBanner } from './components/PwaInstallBanner';
 import { RoleGuard } from './components/RoleGuard';
 import { SplashScreen } from './components/SplashScreen';
@@ -174,6 +175,9 @@ export function App() {
 
             {/* Public / Authenticated Session Room (rendered persistently by PersistentSessionHost) */}
             <Route path="/session/:roomSlug" element={null} />
+
+            {/* Alwah Connect Phase B: MoQ proof of concept (isolated, temporary) */}
+            <Route path="/connect-poc" element={<MoqPocPage />} />
 
             {/* Admin Portal */}
             <Route

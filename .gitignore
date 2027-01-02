@@ -7,3 +7,6 @@ video-production/*.mp4
 video-production/temp_*/
 backend/wrangler.log
 backend/.tmp/
+
+# Alwah Connect PoC artifacts (Playwright screenshots/logs)
+.artifacts/

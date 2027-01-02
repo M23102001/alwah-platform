@@ -78,3 +78,10 @@
 - RTL-first: use logical utilities (`ms-*`, `me-*`, `start-*`, `end-*`, `ps-*`, `pe-*`).
 - Arabic UI copy uses Egyptian-friendly MSA; API messages are Arabic too.
 - All user-facing numbers must come from D1 queries — never hardcode demo values in the agent.
+
+## Alwah Connect (MoQ transport, Phase B)
+- PoC page: `frontend/src/modules/alwah-connect/poc/MoqPocPage.tsx` at `/connect-poc` (`?relay=&wt=<cert sha256>&room=alwah/demo&identity=`). Acceptance test: `npm run test:connect-poc` in `frontend/` (two Playwright contexts, fake camera; needs a relay). Findings: `ALWAH_CONNECT_PHASE_B.md`, audit: `ALWAH_CONNECT_INITIAL_AUDIT.md`.
+- WebTransport only for video: over the relay's WebSocket fallback the PROBE estimate never arrives, the player's grant stays at 32 kbit/s and no video rendition fits (audio and JSON tracks still work). Self-signed relay certs must be pinned via `webtransport.serverCertificateHashes`, and the URL must be `https://127.0.0.1:4443` — `localhost` resolves to `::1` and fails with `ERR_ADDRESS_INVALID`.
+- `@moq/signals` `subscribe()` fires on changes only: read `signal.peek()` once and then subscribe, or a `Member` that already exists never gets its canvas.
+- `Room.out.remotes` is replaced wholesale on every roster change; keep the map in React state (`useRemotes`) instead of capturing `Remote` objects from a `peek()` snapshot, otherwise the tile keeps a dead `Remote` that never updates.
+- A black remote tile almost always means "no canvas attached": `member.canvas.set(canvas)` is what makes the player claim video bandwidth (grant went 32 kbit/s → 4.17 Mbit/s once attached).
