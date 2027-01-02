@@ -4,18 +4,12 @@ import {
   ArrowRight,
   BookOpen,
   BookOpenCheck,
-  Check,
   ClipboardCheck,
-  ExternalLink,
   Gamepad2,
-  HelpCircle,
   Library,
-  Share2,
-  ShieldCheck,
   UserPlus,
   Video,
   Wifi,
-  X,
 } from 'lucide-react';
 import { BookReaderModal } from '../components/BookReaderModal';
 import { PlugNmeetRoom } from '../modules/alwah-connect/PlugNmeetRoom';
@@ -24,7 +18,7 @@ import { SessionGamesPanel, type GameParticipant } from '../components/SessionGa
 import { SessionLibraryPanel } from '../components/SessionLibraryPanel';
 import { SessionRecorder } from '../components/SessionRecorder';
 import { SessionStudentEvaluationPanel } from '../components/SessionStudentEvaluationPanel';
-import { Badge, Button, Card, Skeleton } from '../components/ui';
+import { Button, Card, Skeleton } from '../components/ui';
 import { useAuth } from '../hooks/useAuth';
 import { useRoomBus } from '../hooks/useRoomBus';
 import { useThemeAndLang } from '../hooks/useThemeAndLang';
@@ -59,7 +53,6 @@ export function SessionRoomPage({
   const [showRecitationMushaf, setShowRecitationMushaf] = useState(false);
   const [showEvaluation, setShowEvaluation] = useState(false);
   const [showLibrary, setShowLibrary] = useState(false);
-  const [showGuide, setShowGuide] = useState(false);
   const [syncedBook, setSyncedBook] = useState<BookItem | null>(null);
   const [mushafPage, setMushafPage] = useState<number>(1);
   const [mushafSurah, setMushafSurah] = useState<number>(1);
@@ -72,24 +65,11 @@ export function SessionRoomPage({
   const [moqAttempt, setMoqAttempt] = useState(0);
   const [roomParticipants, setRoomParticipants] = useState<GameParticipant[]>([]);
 
-  const [copiedLink, setCopiedLink] = useState(false);
 
   const isModerator = user?.role === 'admin' || user?.role === 'teacher';
   const activeDisplayName = user?.name ?? '';
   const canEnterRoom = Boolean(user);
 
-  const copySessionLink = async () => {
-    if (!roomSlug) return;
-    const url = `${window.location.origin}/session/${roomSlug}`;
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopiedLink(true);
-      showToast(isAr ? 'تم نسخ رابط الحلقة — أرسله لأي طالب للدخول' : 'Session link copied — share with participants');
-      window.setTimeout(() => setCopiedLink(false), 2500);
-    } catch {
-      showToast(url);
-    }
-  };
 
   // Media rides MoQ; room state (mushaf, games, chat, whiteboard) rides the room's Durable Object
   // socket, which fans every message out to the peers in the room.
@@ -109,19 +89,6 @@ export function SessionRoomPage({
     [bus],
   );
 
-  const handleBack = () => {
-    if (onMinimize) {
-      onMinimize();
-      return;
-    }
-    if (user) {
-      const home =
-        user.role === 'admin' ? '/admin' : user.role === 'teacher' ? '/teacher' : user.role === 'parent' ? '/parent' : '/student';
-      navigate(home);
-    } else {
-      navigate('/login');
-    }
-  };
 
   useEffect(() => {
     if (!roomSlug) return;
@@ -256,38 +223,6 @@ export function SessionRoomPage({
       active ? activeClass : 'text-slate-200 hover:bg-slate-800/90'
     }`;
 
-  const guideItems = [
-    {
-      arT: 'مشاركة الشاشة (المعلم والطالب)',
-      enT: 'Screen Sharing (Teacher & Student)',
-      arD: 'اضغط زر «مشاركة» لرفع شاشتك للجميع مع تكبير تلقائي (Spotlight). تعمل على متصفحات الكمبيوتر Chrome/Edge؛ على الجوال استخدم السبورة.',
-      enD: 'Tap Share to present your screen with auto-spotlight. Works on desktop Chrome/Edge; use the Whiteboard on mobile.',
-    },
-    {
-      arT: 'السبورة التفاعلية وصلاحية الطالب',
-      enT: 'Whiteboard & Student Draw Permission',
-      arD: 'يفتح المعلم السبورة للجميع، وتكون للقراءة فقط للطلاب افتراضياً حتى يفعل المعلم زر «السماح للطالب بالرسم» من شريط السبورة.',
-      enD: 'The teacher opens the board for everyone. Students view only until the teacher enables "Allow Student Draw".',
-    },
-    {
-      arT: 'مصحف التلاوة مقابل مصحف التسميع',
-      enT: 'Reading vs Recitation Mushaf',
-      arD: 'مصحف التلاوة يُفتح متزامناً عند الجميع بنفس الصفحة. مصحف التسميع خاص بالمعلم فقط لمتابعة الحفظ وتقييم الأخطاء.',
-      enD: 'Reading Mushaf syncs the same page to all learners. Recitation Mushaf is private for the teacher only.',
-    },
-    {
-      arT: 'التسجيل (فيديو وصوت خفيف)',
-      enT: 'Recording (Video & Lightweight Audio)',
-      arD: 'زر «فيديو» يسجل الشاشة والصوت على الكمبيوتر، وزر «صوت» يسجل صوت التسميع فقط ويعمل بخفة على الجوال والشبكات الضعيفة.',
-      enD: 'Video records screen + audio on desktop; Audio records voice only and works lightly on mobile/weak connections.',
-    },
-    {
-      arT: 'الملاحظات والألعاب للأطفال والأعاجم',
-      enT: 'Notes & Interactive Kids Games',
-      arD: 'دفتر الملاحظات يحفظ تلقائياً على جهازك مع تصدير Word/PDF. والألعاب تشمل 14 لعبة متزامنة (حروف الهجاء، ترتيب الآيات، ألوان التجويد، مسابقة الأطفال بالعربي والإنجليزي...).',
-      enD: 'Notes auto-save locally with Word/PDF export. Games include 14 synced activities (Arabic letters, Ayah builder, Tajweed colors, bilingual Kids Quiz, and more).',
-    },
-  ];
 
   const sessionTools = (
     <>
@@ -350,74 +285,7 @@ export function SessionRoomPage({
   );
 
   return (
-    <div className="min-h-screen w-full flex flex-col bg-[#0F1115] text-white">
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-800/90 bg-[#16181D] px-3 py-2 sm:h-14 sm:flex-nowrap sm:px-5 sm:py-0">
-        <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none">
-          <button
-            type="button"
-            onClick={handleBack}
-            className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg bg-slate-800 px-2.5 py-1.5 text-xs font-bold text-slate-200 transition hover:bg-slate-700"
-          >
-            <ArrowRight className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">{isAr ? 'رجوع' : 'Back'}</span>
-          </button>
-          {session && (
-            <div className="flex items-center gap-2 min-w-0">
-              <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-              <span className="font-extrabold text-sm sm:text-base truncate">{session.title}</span>
-              <span className="hidden shrink-0 sm:inline-flex">
-                <Badge variant={session.is_active ? 'emerald' : 'slate'}>
-                  {session.is_active ? (isAr ? 'مباشر' : 'Live') : isAr ? 'منتهية' : 'Ended'}
-                </Badge>
-              </span>
-            </div>
-          )}
-        </div>
-
-        <div className="flex shrink-0 items-center gap-2">
-          {activeDisplayName && (
-            <span
-              data-testid="transport-pill"
-              title={isAr ? 'كل الوسائط تُنقل عبر مرحّل MoQ' : 'All media travels through the MoQ relay'}
-              className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-1.5 text-xs font-bold text-emerald-300"
-            >
-              <Wifi className="w-3.5 h-3.5" />
-              <span>MoQ</span>
-            </span>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setShowGuide(true)}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 text-xs font-bold cursor-pointer transition"
-            title={isAr ? 'شرح أدوات الحلقة' : 'Session Tools Guide'}
-          >
-            <HelpCircle className="w-3.5 h-3.5" />
-            <span className="hidden md:inline">{isAr ? 'دليل الأدوات' : 'Guide'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => void copySessionLink()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 text-xs font-bold cursor-pointer transition"
-          >
-            {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Share2 className="w-3.5 h-3.5" />}
-            <span className="hidden sm:inline">{copiedLink ? (isAr ? 'تم النسخ' : 'Copied') : isAr ? 'نسخ الرابط' : 'Copy Link'}</span>
-          </button>
-
-          {isModerator && (
-            <a
-              href={user?.role === 'admin' ? '/admin' : '/teacher/recitation'}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 text-xs font-bold border border-slate-700 transition"
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-              <span>{isAr ? 'فتح المنصة' : 'Open Dashboard'}</span>
-            </a>
-          )}
-        </div>
-      </header>
+    <div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-[var(--color-dark-primary)] text-white">
 
       {loading || authLoading ? (
         <div className="p-6">
@@ -532,34 +400,6 @@ export function SessionRoomPage({
         </>
       ) : null}
 
-      {showGuide && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <Card className="w-full max-w-xl p-5 bg-[#1A1D24] border border-slate-700 text-white rounded-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <h3 className="font-extrabold text-base text-amber-300 flex items-center gap-2">
-                <HelpCircle className="w-5 h-5" />
-                {isAr ? 'كيف تعمل أدوات الحلقة؟' : 'Session Tools Guide'}
-              </h3>
-              <button type="button" onClick={() => setShowGuide(false)} className="p-1 rounded-lg hover:bg-slate-800 cursor-pointer">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="space-y-2.5 max-h-[65vh] overflow-y-auto">
-              {guideItems.map((g, i) => (
-                <div key={i} className="p-3 rounded-xl bg-slate-900/80 border border-slate-800 space-y-1">
-                  <div className="text-xs font-extrabold text-emerald-300">{isAr ? g.arT : g.enT}</div>
-                  <p className="text-xs leading-6 text-slate-300">{isAr ? g.arD : g.enD}</p>
-                </div>
-              ))}
-            </div>
-            <div className="text-end">
-              <Button type="button" size="sm" onClick={() => setShowGuide(false)}>
-                {isAr ? 'فهمت' : 'Got it'}
-              </Button>
-            </div>
-          </Card>
-        </div>
-      )}
     </div>
   );
 }

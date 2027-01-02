@@ -37,9 +37,17 @@ function useRemotes(room: Room | null): Map<Path.Valid, Remote> {
   return remotes;
 }
 
+export type CameraQuality = 'sd' | 'hd';
+
+const CAMERA_CONSTRAINTS: Record<CameraQuality, MediaTrackConstraints> = {
+  sd: { width: { ideal: 640 }, height: { ideal: 360 }, aspectRatio: { ideal: 16 / 9 }, frameRate: { ideal: 24, max: 24 } },
+  hd: { width: { ideal: 1280 }, height: { ideal: 720 }, aspectRatio: { ideal: 16 / 9 }, frameRate: { ideal: 30, max: 30 } },
+};
+
 type Options = {
   roomSlug: string;
   displayName: string;
+  quality?: CameraQuality;
   isModerator?: boolean;
   onParticipantsChange?: (participants: MoqParticipant[]) => void;
   onUnavailable?: (reason: string) => void;
@@ -50,7 +58,14 @@ type Options = {
  * anything outside `alwah/<room>`, and the camera publishes at 360p/24 so the encoder stays
  * inside a bitrate a websocket hop can carry.
  */
-export function useMoqRoom({ roomSlug, displayName, isModerator = false, onParticipantsChange, onUnavailable }: Options) {
+export function useMoqRoom({
+  roomSlug,
+  displayName,
+  quality = 'sd',
+  isModerator = false,
+  onParticipantsChange,
+  onUnavailable,
+}: Options) {
   const [session, setSession] = useState<MoqSession | null>(null);
   const [status, setStatus] = useState('connecting');
   const [error, setError] = useState<string | null>(null);
@@ -121,14 +136,9 @@ export function useMoqRoom({ roomSlug, displayName, isModerator = false, onParti
           microphone: { enabled: true },
         });
         // The encoder derives its bitrate cap from the picture size (4 Mbps at 720p/30), which a
-        // TCP websocket hop turns into a growing playback backlog. 360p keeps a class legible and
-        // the delay in the low hundreds of milliseconds.
-        local.camera.source.constraints.set({
-          width: { ideal: 640 },
-          height: { ideal: 360 },
-          aspectRatio: { ideal: 16 / 9 },
-          frameRate: { ideal: 24, max: 24 },
-        });
+        // TCP websocket hop turns into a growing playback backlog, so 360p is the default and the
+        // higher picture is a deliberate choice.
+        local.camera.source.constraints.set(CAMERA_CONSTRAINTS[quality]);
 
         const room = new Room({
           origin: conn.origin,
@@ -191,7 +201,7 @@ export function useMoqRoom({ roomSlug, displayName, isModerator = false, onParti
         current.conn.close();
       }
     };
-  }, [displayName, roomSlug]);
+  }, [displayName, quality, roomSlug]);
 
   const remotes = useRemotes(session?.room ?? null);
 
