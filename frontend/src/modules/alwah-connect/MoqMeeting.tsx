@@ -133,6 +133,16 @@ export function MoqMeeting({
           camera: { enabled: true },
           microphone: { enabled: true },
         });
+        // The encoder derives its bitrate cap from the picture size (4 Mbps at 720p/30), which a
+        // TCP websocket hop turns into a growing playback backlog. 360p keeps a class legible and
+        // the delay in the low hundreds of milliseconds.
+        local.camera.source.constraints.set({
+          width: { ideal: 640 },
+          height: { ideal: 360 },
+          aspectRatio: { ideal: 16 / 9 },
+          frameRate: { ideal: 24, max: 24 },
+        });
+
         const room = new Room({
           origin: conn.origin,
           prefix: Path.from(grant.room),
@@ -163,6 +173,12 @@ export function MoqMeeting({
         const next: Session = { conn, local, room };
         sessionRef.current = next;
         setSession(next);
+
+        // Console handle for latency triage: `localStorage.alwah.debug = '1'` then read
+        // `__alwahConnect.remotes[0].player.sync.out.delay.asMillis()`.
+        if (localStorage.getItem('alwah.debug') === '1') {
+          (window as unknown as Record<string, unknown>).__alwahConnect = next;
+        }
 
         timers.push(
           window.setTimeout(() => {
