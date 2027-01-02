@@ -12,6 +12,9 @@
     "test:session-moq": "node scripts/test-session-room-moq.mjs"
   },
   "dependencies": {
+    "@chatscope/chat-ui-kit-react": "^2.1.1",
+    "@chatscope/chat-ui-kit-styles": "^1.4.0",
+    "@excalidraw/excalidraw": "^0.18.1",
     "@moq/hang": "^0.22.2",
     "@moq/json": "^0.22.2",
     "@moq/net": "^0.22.3",
@@ -20,6 +23,7 @@
     "@moq/signals": "^0.22.1",
     "@moq/watch": "^0.22.1",
     "lucide-react": "^0.475.0",
+    "motion": "^15.1.0",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

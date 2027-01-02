@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowRight,
@@ -9,6 +9,7 @@ import {
   ExternalLink,
   Gamepad2,
   HelpCircle,
+  MessageSquare,
   Library,
   Share2,
   ShieldCheck,
@@ -26,8 +27,11 @@ import { SessionRecorder } from '../components/SessionRecorder';
 import { SessionStudentEvaluationPanel } from '../components/SessionStudentEvaluationPanel';
 import { Badge, Button, Card, Skeleton } from '../components/ui';
 import { useAuth } from '../hooks/useAuth';
+import { useRoomBus } from '../hooks/useRoomBus';
 import { useThemeAndLang } from '../hooks/useThemeAndLang';
 import { useToast } from '../hooks/useToast';
+
+const SessionStudio = lazy(() => import('../components/SessionStudio'));
 import { portalApi } from '../services/portal.api';
 import { sessionApi } from '../services/session.api';
 import type { BookItem, OnlineSession } from '../types';
@@ -69,6 +73,7 @@ export function SessionRoomPage({
   const [moqError, setMoqError] = useState<string | null>(null);
   const [moqAttempt, setMoqAttempt] = useState(0);
   const [roomParticipants, setRoomParticipants] = useState<GameParticipant[]>([]);
+  const [showStudio, setShowStudio] = useState(false);
 
   const [copiedLink, setCopiedLink] = useState(false);
 
@@ -89,11 +94,23 @@ export function SessionRoomPage({
     }
   };
 
-  // Sync events used to ride the WebRTC data channel; MoQ has no equivalent wired yet, so these
-  // stay local until the room state moves onto a MoQ JSON track.
+  // Media rides MoQ; room state (mushaf, games, chat, whiteboard) rides the room's Durable Object
+  // socket, which fans every message out to the peers in the room.
+  const bus = useRoomBus(roomSlug, user?.name || (isAr ? 'مشارك' : 'Participant'));
+
   const emitGameSync = (data: Record<string, unknown>) => {
     setOutgoingGameEvent({ id: Date.now() + Math.random(), data });
+    bus.send('game-sync', data);
   };
+
+  useEffect(
+    () =>
+      bus.subscribe((message) => {
+        if (message.kind !== 'game-sync' || !message.payload) return;
+        setRemoteGameEvent({ id: Date.now(), data: message.payload });
+      }),
+    [bus],
+  );
 
   const handleBack = () => {
     if (onMinimize) {
@@ -277,6 +294,14 @@ export function SessionRoomPage({
 
   const sessionTools = (
     <>
+        <button
+          type="button"
+          onClick={() => setShowStudio((value) => !value)}
+          className={dockBtn(showStudio, 'bg-sky-500/20 text-sky-300')}
+        >
+          <MessageSquare className="w-5 h-5" />
+          <span className="text-[11px] font-bold">{isAr ? 'الاستوديو' : 'Studio'}</span>
+        </button>
         <button
           type="button"
           onClick={() => {
@@ -515,6 +540,19 @@ export function SessionRoomPage({
           )}
         </>
       ) : null}
+
+      {showStudio && (
+        <Suspense fallback={null}>
+          <SessionStudio
+            open={showStudio}
+            onClose={() => setShowStudio(false)}
+            bus={bus}
+            isAr={isAr}
+            selfName={user?.name || (isAr ? 'أنت' : 'You')}
+            participants={roomParticipants}
+          />
+        </Suspense>
+      )}
 
       {showGuide && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">

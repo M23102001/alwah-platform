@@ -729,3 +729,55 @@
 .alwah-genui-flip:active {
   transform: scale(0.99);
 }
+
+/* ChatScope ships a light theme; the room is dark, so restate the surfaces it draws. */
+.alwah-chat .cs-main-container,
+.alwah-chat .cs-chat-container,
+.alwah-chat .cs-message-list,
+.alwah-chat .cs-message-input {
+  background: transparent;
+  border: none;
+}
+.alwah-chat .cs-message-list__scroll-wrapper {
+  padding-inline: 12px;
+}
+.alwah-chat .cs-message__content {
+  border-radius: 14px;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.alwah-chat .cs-message--incoming .cs-message__content {
+  background: #16241f;
+  color: #f3f1ea;
+}
+.alwah-chat .cs-message--outgoing .cs-message__content {
+  background: #1f4d3d;
+  color: #f3f1ea;
+}
+.alwah-chat .cs-message__sender {
+  color: #8fa39b;
+  font-size: 11px;
+}
+.alwah-chat .cs-message-input {
+  border-top: 1px solid rgb(255 255 255 / 0.1);
+}
+.alwah-chat .cs-message-input__content-editor-wrapper,
+.alwah-chat .cs-message-input__content-editor-container,
+.alwah-chat .cs-message-input__content-editor {
+  background: rgb(255 255 255 / 0.06) !important;
+  color: #f3f1ea;
+}
+.alwah-chat .cs-message-input__send-button,
+.alwah-chat .cs-message-input .cs-button {
+  color: #8fa39b;
+}
+.alwah-chat .cs-message-input__content-editor[data-placeholder]:empty::before {
+  color: #8fa39b;
+}
+.alwah-chat .cs-button {
+  color: #8fa39b;
+}
+.alwah-chat .cs-button:hover {
+  background: rgb(255 255 255 / 0.08);
+  color: #f3f1ea;
+}
