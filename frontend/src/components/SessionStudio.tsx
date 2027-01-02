@@ -9,7 +9,7 @@ import '@excalidraw/excalidraw/index.css';
 import { MessageSquare, PenTool, Users, X } from 'lucide-react';
 import type { RoomBusMessage } from '../hooks/useRoomBus';
 
-type Bus = {
+export type Bus = {
   send: (kind: string, payload?: Record<string, unknown>) => boolean;
   subscribe: (listener: (message: RoomBusMessage) => void) => () => void;
   connected: boolean;
@@ -22,6 +22,10 @@ type Props = {
   isAr: boolean;
   selfName: string;
   participants: Array<{ name: string; role?: string; isLocal?: boolean }>;
+  /** Docked in the room's side column instead of floating over it. */
+  docked?: boolean;
+  tab?: Tab;
+  onTabChange?: (tab: Tab) => void;
 };
 
 type ChatLine = { id: string; text: string; sender: string; self: boolean };
@@ -30,8 +34,13 @@ type Tab = 'chat' | 'board' | 'people';
 
 const BOARD_MAX_CHARS = 48_000;
 
-export function SessionStudio({ open, onClose, bus, isAr, selfName, participants }: Props) {
-  const [tab, setTab] = useState<Tab>('chat');
+export function SessionStudio({ open, onClose, bus, isAr, selfName, participants, docked = false, tab: controlledTab, onTabChange }: Props) {
+  const [ownTab, setOwnTab] = useState<Tab>('chat');
+  const tab = controlledTab ?? ownTab;
+  const setTab = (next: Tab) => {
+    setOwnTab(next);
+    onTabChange?.(next);
+  };
   const [lines, setLines] = useState<ChatLine[]>([]);
   const [boardReady, setBoardReady] = useState(false);
   const [boardCount, setBoardCount] = useState(0);
@@ -120,18 +129,20 @@ export function SessionStudio({ open, onClose, bus, isAr, selfName, participants
     <AnimatePresence>
       {open && (
         <motion.aside
-          initial={{ x: isAr ? 420 : -420, opacity: 0 }}
+          initial={docked ? false : { x: isAr ? 420 : -420, opacity: 0 }}
           animate={{ x: 0, opacity: 1 }}
-          exit={{ x: isAr ? 420 : -420, opacity: 0 }}
+          exit={docked ? undefined : { x: isAr ? 420 : -420, opacity: 0 }}
           transition={{ type: 'spring', stiffness: 260, damping: 30 }}
-          className={`fixed inset-y-0 z-40 flex w-full flex-col border-white/10 bg-[#0B1412]/95 backdrop-blur-xl ${
-            tab === 'board' ? 'max-w-[min(760px,92vw)]' : 'max-w-[420px]'
-          } ${
-            isAr ? 'start-0 border-e' : 'end-0 border-s'
-          }`}
+          className={
+            docked
+              ? `flex h-full min-h-0 w-full flex-col bg-transparent ${isAr ? 'border-e' : 'border-s'} border-white/10`
+              : `fixed inset-y-0 z-40 flex w-full flex-col border-white/10 bg-[#0B1412]/95 backdrop-blur-xl ${
+                  tab === 'board' ? 'max-w-[min(760px,92vw)]' : 'max-w-[420px]'
+                } ${isAr ? 'start-0 border-e' : 'end-0 border-s'}`
+          }
           data-testid="session-studio"
         >
-          <header className="flex items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
+          <header className={`flex items-center justify-between gap-2 border-b border-white/10 px-4 py-3 ${docked ? 'hidden' : ''}`}>
             <div className="min-w-0">
               <h2 className="truncate text-sm font-bold text-[#F3F1EA]">{isAr ? 'استوديو الحلقة' : 'Session studio'}</h2>
               <p className="text-[11px] text-[#8FA39B]">

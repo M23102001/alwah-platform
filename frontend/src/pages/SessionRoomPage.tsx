@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowRight,
@@ -9,7 +9,6 @@ import {
   ExternalLink,
   Gamepad2,
   HelpCircle,
-  MessageSquare,
   Library,
   Share2,
   ShieldCheck,
@@ -19,7 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { BookReaderModal } from '../components/BookReaderModal';
-import { MoqMeeting } from '../modules/alwah-connect/MoqMeeting';
+import { PlugNmeetRoom } from '../modules/alwah-connect/PlugNmeetRoom';
 import { MushafReader } from '../components/MushafReader';
 import { SessionGamesPanel, type GameParticipant } from '../components/SessionGamesPanel';
 import { SessionLibraryPanel } from '../components/SessionLibraryPanel';
@@ -31,7 +30,6 @@ import { useRoomBus } from '../hooks/useRoomBus';
 import { useThemeAndLang } from '../hooks/useThemeAndLang';
 import { useToast } from '../hooks/useToast';
 
-const SessionStudio = lazy(() => import('../components/SessionStudio'));
 import { portalApi } from '../services/portal.api';
 import { sessionApi } from '../services/session.api';
 import type { BookItem, OnlineSession } from '../types';
@@ -73,7 +71,6 @@ export function SessionRoomPage({
   const [moqError, setMoqError] = useState<string | null>(null);
   const [moqAttempt, setMoqAttempt] = useState(0);
   const [roomParticipants, setRoomParticipants] = useState<GameParticipant[]>([]);
-  const [showStudio, setShowStudio] = useState(false);
 
   const [copiedLink, setCopiedLink] = useState(false);
 
@@ -296,14 +293,6 @@ export function SessionRoomPage({
     <>
         <button
           type="button"
-          onClick={() => setShowStudio((value) => !value)}
-          className={dockBtn(showStudio, 'bg-sky-500/20 text-sky-300')}
-        >
-          <MessageSquare className="w-5 h-5" />
-          <span className="text-[11px] font-bold">{isAr ? 'الاستوديو' : 'Studio'}</span>
-        </button>
-        <button
-          type="button"
           onClick={() => {
             const next = !showReadingMushaf;
             setShowReadingMushaf(next);
@@ -510,7 +499,7 @@ export function SessionRoomPage({
               </Card>
             </div>
           ) : (
-            <MoqMeeting
+            <PlugNmeetRoom
               key={moqAttempt}
               roomSlug={session.room_slug}
               displayName={activeDisplayName}
@@ -521,6 +510,7 @@ export function SessionRoomPage({
               onParticipantsChange={setRoomParticipants}
               onUnavailable={setMoqError}
               sidePanel={sidePanelNode}
+              bus={bus}
               extraBottomTools={
                 <>
                   <SessionRecorder sessionTitle={session.title} remoteStreams={remoteStreams} />
@@ -541,19 +531,6 @@ export function SessionRoomPage({
           )}
         </>
       ) : null}
-
-      {showStudio && (
-        <Suspense fallback={null}>
-          <SessionStudio
-            open={showStudio}
-            onClose={() => setShowStudio(false)}
-            bus={bus}
-            isAr={isAr}
-            selfName={user?.name || (isAr ? 'أنت' : 'You')}
-            participants={roomParticipants}
-          />
-        </Suspense>
-      )}
 
       {showGuide && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
