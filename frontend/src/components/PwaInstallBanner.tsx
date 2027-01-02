@@ -86,7 +86,7 @@ export function PwaInstallBanner() {
   };
 
   return (
-    <div className="no-print fixed top-3 inset-x-3 sm:inset-x-auto sm:start-4 sm:top-4 z-50 sm:max-w-sm">
+    <div className="alwah-pwa-banner no-print fixed top-3 inset-x-3 sm:inset-x-auto sm:start-4 sm:top-4 z-50 sm:max-w-sm">
       <div className="rounded-2xl bg-[#065F46] text-white shadow-xl border border-emerald-400/30 p-4 flex items-start gap-3">
         <div className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
           <Smartphone className="w-5 h-5 text-amber-300" />

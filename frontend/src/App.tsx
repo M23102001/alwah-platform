@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { MobileBackHandler } from './components/MobileBackHandler';
 import { PersistentSessionHost } from './components/PersistentSessionHost';
+import { MoqPocPage } from './modules/alwah-connect/poc/MoqPocPage';
 import { PwaInstallBanner } from './components/PwaInstallBanner';
 import { RoleGuard } from './components/RoleGuard';
 import { SplashScreen } from './components/SplashScreen';
@@ -23,6 +24,11 @@ import { TeacherSalaryPage } from './pages/TeacherSalaryPage';
 import { TeacherTimetablePage } from './pages/TeacherTimetablePage';
 import { AdminBooksPage } from './pages/admin/AdminBooksPage';
 import { AdminBotControlPage } from './pages/admin/AdminBotControlPage';
+import { AdminAiComponentsPage } from './pages/admin/AdminAiComponentsPage';
+import { AdminAiProvidersPage } from './pages/admin/AdminAiProvidersPage';
+import { AdminAiModelsPage } from './pages/admin/AdminAiModelsPage';
+import { AdminAiRoutingPage } from './pages/admin/AdminAiRoutingPage';
+import { AdminAiUsagePage } from './pages/admin/AdminAiUsagePage';
 import { AdminCertificatesPage } from './pages/admin/AdminCertificatesPage';
 import { AdminClassesPage } from './pages/admin/AdminClassesPage';
 import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
@@ -170,6 +176,9 @@ export function App() {
             {/* Public / Authenticated Session Room (rendered persistently by PersistentSessionHost) */}
             <Route path="/session/:roomSlug" element={null} />
 
+            {/* Alwah Connect Phase B: MoQ proof of concept (isolated, temporary) */}
+            <Route path="/connect-poc" element={<MoqPocPage />} />
+
             {/* Admin Portal */}
             <Route
               path="/admin"
@@ -240,6 +249,46 @@ export function App() {
               element={
                 <RoleGuard allowedRoles={['admin']}>
                   <AdminBotControlPage />
+                </RoleGuard>
+              }
+            />
+            <Route
+              path="/admin/ai-components"
+              element={
+                <RoleGuard allowedRoles={['admin']}>
+                  <AdminAiComponentsPage />
+                </RoleGuard>
+              }
+            />
+            <Route
+              path="/admin/ai-providers"
+              element={
+                <RoleGuard allowedRoles={['admin']}>
+                  <AdminAiProvidersPage />
+                </RoleGuard>
+              }
+            />
+            <Route
+              path="/admin/ai-models"
+              element={
+                <RoleGuard allowedRoles={['admin']}>
+                  <AdminAiModelsPage />
+                </RoleGuard>
+              }
+            />
+            <Route
+              path="/admin/ai-routing"
+              element={
+                <RoleGuard allowedRoles={['admin']}>
+                  <AdminAiRoutingPage />
+                </RoleGuard>
+              }
+            />
+            <Route
+              path="/admin/ai-usage"
+              element={
+                <RoleGuard allowedRoles={['admin']}>
+                  <AdminAiUsagePage />
                 </RoleGuard>
               }
             />

@@ -175,6 +175,9 @@ export interface OnlineSession {
   type: 'class' | 'maqraa' | 'lesson';
   is_active: number;
   created_at: string;
+  /** Media transport the room is served over; `moq` means the relay holds the media. */
+  transport?: 'webrtc' | 'moq' | null;
+  moq_room?: string | null;
 }
 
 export interface CertificateItem {

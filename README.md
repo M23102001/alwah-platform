@@ -10,7 +10,7 @@
 - **Database**: Cloudflare D1 (SQLite) مع 11 جدولاً علائقياً + بذر كامل للقرآن الكريم (114 سورة بالرسم العثماني)
 - **Storage**: Cloudflare R2 لصور شهادات الشرف وكتب المكتبة (PDF)
 - **Frontend (`/frontend`)**: React 19 + Vite + TypeScript (`strict: true`) + Tailwind CSS v4 (RTL + خط Cairo/Tajawal)
-- **Online Sessions**: تكامل مباشر مع Jitsi Meet Iframe API داخل المنصة (`/session/:roomSlug`)
+- **Online Sessions**: غرفة حلقات مبنية داخل المنصة (`/session/:roomSlug`) — نقل الوسائط عبر MoQ (QUIC/WebTransport) إلى مرحّل خاص، مع شبكة WebRTC كبديل تلقائي. راجع `ALWAH_CONNECT_PHASE_1.md`
 
 ---
 
@@ -50,6 +50,15 @@ npm run db:seed:local
 npm run dev
 ```
 > تأكد من وجود ملف `backend/.dev.vars` يحتوي على `JWT_SECRET` بطول لا يقل عن 32 حرفاً.
+
+لتشغيل غرف MoQ محلياً أضف إلى `backend/.dev.vars`:
+
+```bash
+MOQ_RELAY_URL=https://127.0.0.1:4443
+MOQ_CERT_HASH=<sha256 لشهادة المرحّل الذاتية>
+```
+
+بدون `MOQ_RELAY_URL` تعمل كل الحلقات على WebRTC كما هي.
 
 ### 2. الواجهة الأمامية (`frontend`)
 ```bash

@@ -2,10 +2,12 @@ import { Hono } from 'hono';
 import { securityHeaders, strictCors } from './middlewares/security';
 import { adminRoutes } from './routes/admin.routes';
 import { aiAdminRoutes } from './routes/ai-admin.routes';
+import { aiPlatformRoutes } from './routes/ai-platform.routes';
 import { aiRoutes } from './routes/ai.routes';
 import { authRoutes } from './routes/auth.routes';
 import { competitionRoutes } from './routes/competitions.routes';
 import { mediaRoutes } from './routes/media.routes';
+import { moqRoutes } from './routes/moq.routes';
 import { parentRoutes } from './routes/parent.routes';
 import { portalRoutes } from './routes/portal.routes';
 import { programsRoutes } from './routes/programs.routes';
@@ -31,12 +33,14 @@ app.get('/api/health', (c) =>
     turn_enabled: Boolean(c.env.TURN_KEY_ID && c.env.TURN_KEY_API_TOKEN),
     ws_enabled: Boolean(c.env.ROOM_HUB),
     ai_enabled: Boolean(c.env.GEMINI_API_KEY || c.env.AI),
+    moq_enabled: Boolean(c.env.MOQ_RELAY_URL),
   })
 );
 
 app.route('/api/auth', authRoutes);
 app.route('/api/ai', aiRoutes);
 app.route('/api/ai-admin', aiAdminRoutes);
+app.route('/api/ai', aiPlatformRoutes);
 app.route('/api/parent', parentRoutes);
 app.route('/api/competitions', competitionRoutes);
 app.route('/api/admin', adminRoutes);
@@ -45,6 +49,7 @@ app.route('/api/student', studentRoutes);
 app.route('/api/quran', quranRoutes);
 app.route('/api/sessions', sessionRoutes);
 app.route('/api/media', mediaRoutes);
+app.route('/api/moq', moqRoutes);
 app.route('/api/programs', programsRoutes);
 app.route('/api/treasury', treasuryRoutes);
 app.route('/api/portal', portalRoutes);

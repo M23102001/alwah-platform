@@ -238,9 +238,9 @@ export function LoginPage() {
   );
 
   return (
-    <div className="min-h-screen grid lg:grid-cols-12 bg-[#FAF8F4] dark:bg-[#060E0B] text-[#0F1B17] dark:text-[#F3F1EA] transition-colors">
+    <div className="min-h-screen grid lg:h-dvh lg:grid-cols-12 lg:overflow-hidden bg-[#FAF8F4] dark:bg-[#060E0B] text-[#0F1B17] dark:text-[#F3F1EA] transition-colors">
       {/* Architectural Hero Panel */}
-      <div className="hidden lg:flex lg:col-span-6 xl:col-span-7 islamic-pattern-bg text-white flex-col justify-between p-12 xl:p-14 border-e border-[#C9A14A]/20">
+      <div className="hidden lg:flex lg:col-span-6 xl:col-span-7 islamic-pattern-bg text-white flex-col justify-between p-12 xl:p-14 border-e border-[#C9A14A]/20 lg:h-full lg:overflow-y-auto">
         <div className="flex items-center gap-3.5 relative z-10">
           <div className="ring-1 ring-[#C9A14A]/45 rounded-2xl p-1 bg-black/20 backdrop-blur-xs">
             <AlwahLogo size={44} />
@@ -305,7 +305,7 @@ export function LoginPage() {
       </div>
 
       {/* Auth Form Panel */}
-      <div className="lg:col-span-6 xl:col-span-5 flex flex-col items-center justify-center p-5 sm:p-10 relative">
+      <div className="lg:col-span-6 xl:col-span-5 flex flex-col p-5 sm:p-10 relative lg:h-full lg:overflow-hidden">
         <div className="absolute top-4 end-4 flex items-center gap-2 z-20">
           <button
             type="button"
@@ -326,7 +326,8 @@ export function LoginPage() {
           </button>
         </div>
 
-        <div className="w-full max-w-[440px] space-y-5 mt-12 lg:mt-0">
+        <div className="flex w-full flex-1 flex-col items-center lg:min-h-0 lg:overflow-y-auto lg:pt-10">
+          <div className="w-full max-w-[440px] space-y-5 mt-12 lg:mt-0 lg:my-auto">
           <Card className="w-full p-6 sm:p-8 space-y-5 border-black/8 dark:border-emerald-200/12">
             <div className="text-center space-y-2">
               <div className="flex flex-col items-center gap-1.5 lg:hidden mb-2">
@@ -697,6 +698,7 @@ export function LoginPage() {
           {/* Show schedule & fees compactly on mobile/tablet too */}
           <div className="lg:hidden rounded-2xl islamic-pattern-bg p-1">
             {hoursCard}
+          </div>
           </div>
         </div>
       </div>

@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Badge, Button, Card, Input, Select } from '../../components/ui';
 import { useThemeAndLang } from '../../hooks/useThemeAndLang';
+import { AiAdminTabs } from './ai/AiAdminTabs';
 import { DashboardLayout } from '../../layouts/DashboardLayout';
 import { apiRequest } from '../../services/api';
 
@@ -205,6 +206,8 @@ export function AdminBotControlPage() {
   return (
     <DashboardLayout>
       <div className="space-y-6">
+        <AiAdminTabs />
+
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
@@ -254,7 +257,7 @@ export function AdminBotControlPage() {
 
         {tab === 'sources' && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-            <Card className="p-5 space-y-3">
+            <Card className="p-5 space-y-3 lg:sticky lg:top-24 lg:self-start">
               <h2 className="font-extrabold text-base">إضافة كتاب أو مرجع معتمد</h2>
               <form onSubmit={handleAddSource} className="space-y-3">
                 <Input label="اسم الكتاب / المرجع" value={srcTitle} onChange={(e) => setSrcTitle(e.target.value)} required />
@@ -299,7 +302,7 @@ export function AdminBotControlPage() {
 
         {tab === 'entries' && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-            <Card className="p-5 space-y-3">
+            <Card className="p-5 space-y-3 lg:sticky lg:top-24 lg:self-start">
               <h2 className="font-extrabold text-base">إضافة مقتطف علمي لقاعدة المعرفة (RAG)</h2>
               <form onSubmit={handleAddEntry} className="space-y-3">
                 <Select label="النوع" value={entType} onChange={(e) => setEntType(e.target.value)}>

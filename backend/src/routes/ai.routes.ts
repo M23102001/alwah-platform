@@ -1,5 +1,11 @@
 import { Hono } from 'hono';
-import { aiChatController, aiStatusController } from '../controllers/ai.controller';
+import {
+  aiAgentController,
+  aiChatController,
+  aiOcrController,
+  aiStatusController,
+  aiToolsController,
+} from '../controllers/ai.controller';
 import { requireAuth } from '../middlewares/auth';
 import { apiRateLimit } from '../middlewares/rateLimit';
 import type { Bindings, Variables } from '../types/env';
@@ -10,6 +16,9 @@ export const aiRoutes = new Hono<{ Bindings: Bindings; Variables: Variables }>()
 aiRoutes.use('*', requireAuth());
 aiRoutes.get('/status', aiStatusController);
 aiRoutes.post('/chat', apiRateLimit({ bucket: 'ai-chat', max: 30, windowMs: 60_000 }), aiChatController);
+aiRoutes.get('/tools', aiToolsController);
+aiRoutes.post('/agent', apiRateLimit({ bucket: 'ai-agent', max: 40, windowMs: 60_000 }), aiAgentController);
+aiRoutes.post('/ocr', apiRateLimit({ bucket: 'ai-ocr', max: 20, windowMs: 60_000 }), aiOcrController);
 
 aiRoutes.get('/methods', async (c) => {
   const res = await c.env.DB.prepare(
