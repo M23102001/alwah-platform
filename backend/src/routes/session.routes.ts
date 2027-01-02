@@ -9,6 +9,8 @@ import {
 import { optionalAuth, requireAuth } from '../middlewares/auth';
 import { apiRateLimit } from '../middlewares/rateLimit';
 import { requireRole } from '../middlewares/rbac';
+import { issueMoqToken, moqConfig, sanitizeIdentity } from '../services/moq.service';
+import { getSessionBySlug } from '../services/session.service';
 import type { Bindings, Variables } from '../types/env';
 import { logAudit } from '../utils/audit';
 import { AppError, ok } from '../utils/response';
@@ -157,6 +159,49 @@ sessionRoutes.post('/', requireAuth(), requireRole('teacher', 'admin'), async (c
   return res;
 });
 sessionRoutes.post('/:slug/invite', requireAuth(), requireRole('teacher', 'admin'), inviteSessionController);
+
+/**
+ * Hand a signed-in participant a short-lived MoQ grant for this room.
+ *
+ * Guests are deliberately excluded: the relay grants access at connect time, so there is no
+ * equivalent of the WebRTC lobby where a teacher admits them. They keep using WebRTC.
+ */
+sessionRoutes.post(
+  '/:slug/moq-token',
+  apiRateLimit({ bucket: 'moq-token', max: 40, windowMs: 60_000 }),
+  requireAuth(),
+  async (c) => {
+    const slug = c.req.param('slug');
+    const config = moqConfig(c.env);
+    if (!config.enabled) {
+      return ok(c, { enabled: false, relay: null, certHash: null });
+    }
+
+    const session = await getSessionBySlug(c.env.DB, slug);
+    if (Number((session as { is_active?: number }).is_active ?? 1) !== 1) {
+      throw new AppError('الحلقة غير نشطة حالياً', 409, 'SESSION_INACTIVE');
+    }
+
+    const body = (await c.req.json().catch(() => ({}))) as { identity?: string };
+    const user = c.get('user');
+    const identity = sanitizeIdentity(body.identity) ?? `u${user.id}`;
+
+    const token = await issueMoqToken(c.env, {
+      slug,
+      identity,
+      role: user.role,
+      displayName: user.name.slice(0, 60),
+    });
+    void c.env.DB.prepare(
+      `UPDATE online_sessions SET transport = 'moq', moq_room = ?
+       WHERE room_slug = ? AND (transport != 'moq' OR moq_room IS NULL)`
+    )
+      .bind(token.room, slug)
+      .run()
+      .catch(() => undefined);
+    return ok(c, { enabled: true, ...token });
+  }
+);
 sessionRoutes.patch('/:id/toggle', requireAuth(), requireRole('teacher', 'admin'), async (c) => {
   const res = await toggleSessionController(c);
   const user = c.get('user');

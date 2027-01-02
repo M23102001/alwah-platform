@@ -235,6 +235,49 @@ async function main(): Promise<void> {
     previewData.candidates.every((candidate: any) => candidate.priceStatus.startsWith('free'));
   expect('routing: free preview only offers free models', previewOk, `candidates=${previewData.candidates?.length ?? 0}`);
 
+  /* --------------------------------------------------------------- moq */
+  const moqConfig = await api('GET', '/api/moq/config');
+  if (!moqConfig.json?.data?.enabled) {
+    expect('moq: relay unset, every room stays on the WebRTC mesh', moqConfig.status === 200);
+  } else {
+    const slug = process.env.E2E_ROOM_SLUG ?? 'alwah-noor-evening';
+    const issued = await api('POST', `/api/sessions/${slug}/moq-token`, { cookie, body: {} });
+    const data = issued.json?.data ?? {};
+    const issuedOk =
+      issued.status === 200 &&
+      data.enabled === true &&
+      typeof data.token === 'string' &&
+      data.room === `alwah/${slug}` &&
+      typeof data.identity === 'string';
+    expect('moq: a participant token is issued for the room', issuedOk, issuedOk ? `identity=${data.identity}` : `status=${issued.status}`);
+
+    if (issuedOk) {
+      const b64 = (value: string) => Buffer.from(value, 'utf8').toString('base64url');
+      const grant = await api('POST', '/api/moq/auth', {
+        body: { event: 'connect', token: { kind: 0, value: b64(data.token) } },
+      });
+      const scoped =
+        grant.status === 200 &&
+        grant.json?.publish?.[0] === `${data.room}/${data.identity}` &&
+        grant.json?.subscribe?.[0] === data.room;
+      expect('moq: the relay grant is scoped to the participant path', scoped, JSON.stringify(grant.json));
+
+      const forged = await api('POST', '/api/moq/auth', {
+        body: { event: 'connect', token: { kind: 0, value: b64(`${data.token.slice(0, -4)}beef`) } },
+      });
+      expect('moq: a tampered token is refused', forged.status === 401, `status=${forged.status}`);
+
+      const anonymous = await api('POST', '/api/moq/auth', { body: { event: 'connect' } });
+      expect('moq: a session without a token is refused', anonymous.status === 401, `status=${anonymous.status}`);
+
+      const unknown = await api('POST', '/api/sessions/no-such-room/moq-token', { cookie, body: {} });
+      expect('moq: unknown rooms get no token', unknown.status === 404, `status=${unknown.status}`);
+
+      const guest = await api('POST', `/api/sessions/${slug}/moq-token`, { body: {} });
+      expect('moq: guests get no token (they keep the WebRTC lobby)', guest.status === 401, `status=${guest.status}`);
+    }
+  }
+
   if (READ_ONLY) {
     const health = await api('GET', '/api/health');
     expect('health: reports ok', health.status === 200 && health.json?.data?.status !== 'error', `status=${health.status}`);

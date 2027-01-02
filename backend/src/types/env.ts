@@ -22,6 +22,13 @@ export interface Bindings {
   R2?: R2Bucket;
   ROOM_HUB?: DurableObjectNamespace;
   JWT_SECRET: string;
+  /** MoQ relay the session rooms can publish to; unset leaves the WebRTC path only. */
+  MOQ_RELAY_URL?: string;
+  /** SHA-256 of a self-signed relay certificate, pinned by the browser (dev relays). */
+  MOQ_CERT_HASH?: string;
+  /** Secret for MoQ grant tokens; falls back to JWT_SECRET. */
+  MOQ_TOKEN_SECRET?: string;
+  MOQ_TOKEN_TTL_SECONDS?: string;
   GEMINI_API_KEY?: string;
   AI_SECRET_KEY?: string;
   AI_ALLOW_PRIVATE_URLS?: string;

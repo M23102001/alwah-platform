@@ -14,6 +14,12 @@ enabled = true
 ALLOWED_ORIGINS = "https://alwah.mohamedssibai44.workers.dev,http://localhost:5173"
 ENVIRONMENT = "production"
 
+# Alwah Connect (MoQ). Leave MOQ_RELAY_URL unset to keep every room on the WebRTC mesh;
+# point it at a public relay (with a real certificate) to offer the MoQ transport.
+# MOQ_RELAY_URL = "https://relay.example.com:4443"
+# MOQ_CERT_HASH = "<sha256 of a self-signed relay certificate, dev only>"
+# MOQ_TOKEN_SECRET = "<separate HMAC secret; defaults to JWT_SECRET>"
+
 [assets]
 directory = "../frontend/dist"
 not_found_handling = "single-page-application"

@@ -14,10 +14,12 @@ import {
   ShieldCheck,
   UserPlus,
   Video,
+  Wifi,
   X,
 } from 'lucide-react';
 import { BookReaderModal } from '../components/BookReaderModal';
 import { JitsiMeeting, type RoomSnapshot } from '../components/JitsiMeeting';
+import { MoqMeeting } from '../modules/alwah-connect/MoqMeeting';
 import { MushafReader } from '../components/MushafReader';
 import { SessionGamesPanel, type GameParticipant } from '../components/SessionGamesPanel';
 import { SessionLibraryPanel } from '../components/SessionLibraryPanel';
@@ -63,6 +65,7 @@ export function SessionRoomPage({
   const [outgoingGameEvent, setOutgoingGameEvent] = useState<{ id: number; data: Record<string, unknown> } | null>(null);
   const [remoteGameEvent, setRemoteGameEvent] = useState<{ id: number; data: Record<string, unknown> } | null>(null);
   const [remoteStreams, setRemoteStreams] = useState<MediaStream[]>([]);
+  const [transport, setTransport] = useState<'moq' | 'webrtc'>('webrtc');
   const [roomParticipants, setRoomParticipants] = useState<GameParticipant[]>([]);
 
   const [guestNameInput, setGuestNameInput] = useState(() => sessionStorage.getItem('alwah_guest_name') ?? '');
@@ -128,6 +131,21 @@ export function SessionRoomPage({
     setShowGames(true);
     setRemoteGameEvent({ id: Date.now() + Math.random(), data });
   };
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetch('/api/moq/config', { credentials: 'include' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload: { data?: { enabled?: boolean } } | null) => {
+        // Guests stay on WebRTC: the relay grants access at connect time, so there is no lobby
+        // where a teacher can admit them.
+        if (!cancelled && payload?.data?.enabled && user) setTransport('moq');
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
 
   useEffect(() => {
     if (!roomSlug) return;
@@ -320,6 +338,66 @@ export function SessionRoomPage({
     },
   ];
 
+  const sessionTools = (
+    <>
+        <button
+          type="button"
+          onClick={() => {
+            const next = !showReadingMushaf;
+            setShowReadingMushaf(next);
+            if (isModerator) emitGameSync({ kind: 'reading-mushaf-toggle', open: next, page: mushafPage });
+          }}
+          className={dockBtn(showReadingMushaf, 'bg-amber-500/20 text-amber-300')}
+        >
+          <BookOpen className="w-5 h-5" />
+          <span className="text-[11px] font-bold">{isAr ? 'المصحف' : 'Mushaf'}</span>
+        </button>
+        {isModerator && (
+          <button
+            type="button"
+            onClick={() => setShowRecitationMushaf((v) => !v)}
+            className={dockBtn(showRecitationMushaf, 'bg-emerald-600/25 text-emerald-300')}
+          >
+            <BookOpenCheck className="w-5 h-5" />
+            <span className="text-[11px] font-bold">{isAr ? 'التسميع' : 'Recite'}</span>
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => setShowLibrary((v) => !v)}
+          className={dockBtn(showLibrary, 'bg-amber-500/20 text-amber-300')}
+        >
+          <Library className="w-5 h-5" />
+          <span className="text-[11px] font-bold">{isAr ? 'المكتبة' : 'Library'}</span>
+        </button>
+        {isModerator && (
+          <button
+            type="button"
+            onClick={() => {
+              const next = !showGames;
+              setShowGames(next);
+              emitGameSync({ kind: 'toggle', open: next });
+            }}
+            className={dockBtn(showGames, 'bg-amber-500/20 text-amber-300')}
+          >
+            <Gamepad2 className="w-5 h-5" />
+            <span className="text-[11px] font-bold">{isAr ? 'الألعاب' : 'Games'}</span>
+          </button>
+        )}
+        {isModerator && (
+          <button
+            type="button"
+            onClick={() => setShowEvaluation((v) => !v)}
+            className={dockBtn(showEvaluation, 'bg-emerald-600/25 text-emerald-300')}
+          >
+            <ClipboardCheck className="w-5 h-5" />
+            <span className="text-[11px] font-bold">{isAr ? 'التقييم' : 'Eval'}</span>
+          </button>
+        )}
+      
+    </>
+  );
+
   return (
     <div className="min-h-screen w-full flex flex-col bg-[#0F1115] text-white">
       <header className="h-14 px-3 sm:px-5 bg-[#16181D] border-b border-slate-800/90 flex items-center justify-between gap-2 shrink-0">
@@ -344,6 +422,27 @@ export function SessionRoomPage({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          {activeDisplayName && (
+            <button
+              type="button"
+              onClick={() => {
+                if (!isModerator) return;
+                setTransport((current) => (current === 'moq' ? 'webrtc' : 'moq'));
+              }}
+              disabled={!isModerator}
+              data-testid="transport-pill"
+              title={isAr ? 'نقل الوسائط (MoQ أو WebRTC)' : 'Media transport (MoQ or WebRTC)'}
+              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-bold transition ${
+                transport === 'moq'
+                  ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                  : 'bg-slate-800 text-slate-300 border-slate-700'
+              } ${isModerator ? 'cursor-pointer hover:brightness-110' : 'cursor-default'}`}
+            >
+              <Wifi className="w-3.5 h-3.5" />
+              <span>{transport === 'moq' ? 'MoQ' : 'WebRTC'}</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => setShowGuide(true)}
@@ -437,6 +536,26 @@ export function SessionRoomPage({
         </div>
       ) : session && activeDisplayName ? (
         <>
+          {transport === 'moq' ? (
+            <MoqMeeting
+              roomSlug={session.room_slug}
+              displayName={activeDisplayName}
+              sessionTitle={session.title}
+              isModerator={isModerator}
+              onLeave={handleLeave}
+              onParticipantsChange={setRoomParticipants}
+              onUnavailable={(reason) => {
+                setTransport('webrtc');
+                showToast(
+                  isAr
+                    ? `تعذّر الاتصال بمرحّل MoQ (${reason}) — تم التحويل إلى WebRTC`
+                    : `MoQ relay unavailable (${reason}) — switched to WebRTC`
+                );
+              }}
+              sidePanel={sidePanelNode}
+              extraBottomTools={sessionTools}
+            />
+          ) : (
           <JitsiMeeting
             roomSlug={session.room_slug}
             displayName={activeDisplayName}
@@ -453,60 +572,7 @@ export function SessionRoomPage({
             extraBottomTools={
               <>
                 <SessionRecorder sessionTitle={session.title} remoteStreams={remoteStreams} />
-                <button
-                  type="button"
-                  onClick={() => {
-                    const next = !showReadingMushaf;
-                    setShowReadingMushaf(next);
-                    if (isModerator) emitGameSync({ kind: 'reading-mushaf-toggle', open: next, page: mushafPage });
-                  }}
-                  className={dockBtn(showReadingMushaf, 'bg-amber-500/20 text-amber-300')}
-                >
-                  <BookOpen className="w-5 h-5" />
-                  <span className="text-[11px] font-bold">{isAr ? 'المصحف' : 'Mushaf'}</span>
-                </button>
-                {isModerator && (
-                  <button
-                    type="button"
-                    onClick={() => setShowRecitationMushaf((v) => !v)}
-                    className={dockBtn(showRecitationMushaf, 'bg-emerald-600/25 text-emerald-300')}
-                  >
-                    <BookOpenCheck className="w-5 h-5" />
-                    <span className="text-[11px] font-bold">{isAr ? 'التسميع' : 'Recite'}</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setShowLibrary((v) => !v)}
-                  className={dockBtn(showLibrary, 'bg-amber-500/20 text-amber-300')}
-                >
-                  <Library className="w-5 h-5" />
-                  <span className="text-[11px] font-bold">{isAr ? 'المكتبة' : 'Library'}</span>
-                </button>
-                {isModerator && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const next = !showGames;
-                      setShowGames(next);
-                      emitGameSync({ kind: 'toggle', open: next });
-                    }}
-                    className={dockBtn(showGames, 'bg-amber-500/20 text-amber-300')}
-                  >
-                    <Gamepad2 className="w-5 h-5" />
-                    <span className="text-[11px] font-bold">{isAr ? 'الألعاب' : 'Games'}</span>
-                  </button>
-                )}
-                {isModerator && (
-                  <button
-                    type="button"
-                    onClick={() => setShowEvaluation((v) => !v)}
-                    className={dockBtn(showEvaluation, 'bg-emerald-600/25 text-emerald-300')}
-                  >
-                    <ClipboardCheck className="w-5 h-5" />
-                    <span className="text-[11px] font-bold">{isAr ? 'التقييم' : 'Eval'}</span>
-                  </button>
-                )}
+                {sessionTools}
               </>
             }
             onPeerJoined={() => {
@@ -517,6 +583,7 @@ export function SessionRoomPage({
               }
             }}
           />
+          )}
 
           {!showLibrary && syncedBook && (
             <BookReaderModal

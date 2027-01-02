@@ -94,7 +94,8 @@ export async function listOnlineSessions(
   const res = await db
     .prepare(
       `SELECT s.id, s.title, s.teacher_id, u.name AS teacher_name,
-              s.room_slug, s.scheduled_at, s.type, s.is_active, s.created_at
+              s.room_slug, s.scheduled_at, s.type, s.is_active, s.created_at,
+              s.transport, s.moq_room
        FROM online_sessions s
        LEFT JOIN users u ON u.id = s.teacher_id
        ${whereClause}

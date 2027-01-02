@@ -87,7 +87,7 @@ requirement, and the existing recording/games panels must be re-plumbed.
 
 ---
 
-## 5. Phase 1 plan (not started)
+## 5. Phase 1 plan (delivered — see `ALWAH_CONNECT_PHASE_1.md`)
 
 1. **Transport**: `/session/:roomSlug` opens a MoQ room `alwah/<slug>`; keep WebRTC behind a
    feature flag for one release.

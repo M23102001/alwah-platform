@@ -118,14 +118,22 @@ export async function signJwt(
   expiresInSeconds = 60 * 60 * 24 * 7
 ): Promise<string> {
   const now = Math.floor(Date.now() / 1000);
-  const fullPayload: JwtPayload = {
-    ...payload,
-    iat: now,
-    exp: now + expiresInSeconds,
-  };
+  return signClaims({ ...payload, iat: now, exp: now + expiresInSeconds }, secret);
+}
 
+export async function verifyJwt(token: string, secret: string): Promise<JwtPayload | null> {
+  const payload = await verifyClaims(token, secret);
+  if (!payload) return null;
+  if (typeof payload.sub !== 'number' || typeof payload.exp !== 'number' || typeof payload.role !== 'string') {
+    return null;
+  }
+  return payload as unknown as JwtPayload;
+}
+
+/** Sign an arbitrary claim set (HS256) — used by the MoQ grant tokens, whose claims are paths. */
+export async function signClaims(payload: Record<string, unknown>, secret: string): Promise<string> {
   const headerEncoded = toBase64Url(textEncoder.encode(JSON.stringify({ alg: 'HS256', typ: 'JWT' })));
-  const payloadEncoded = toBase64Url(textEncoder.encode(JSON.stringify(fullPayload)));
+  const payloadEncoded = toBase64Url(textEncoder.encode(JSON.stringify(payload)));
   const signingInput = `${headerEncoded}.${payloadEncoded}`;
 
   const key = await importHmacKey(secret);
@@ -135,7 +143,8 @@ export async function signJwt(
   return `${signingInput}.${signatureEncoded}`;
 }
 
-export async function verifyJwt(token: string, secret: string): Promise<JwtPayload | null> {
+/** Verify an HS256 token and its `exp`, returning the claims or `null`. */
+export async function verifyClaims(token: string, secret: string): Promise<Record<string, unknown> | null> {
   const parts = token.split('.');
   if (parts.length !== 3) return null;
 
@@ -153,7 +162,7 @@ export async function verifyJwt(token: string, secret: string): Promise<JwtPaylo
   if (!isValid) return null;
 
   try {
-    const payload = JSON.parse(textDecoder.decode(fromBase64Url(payloadEncoded))) as JwtPayload;
+    const payload = JSON.parse(textDecoder.decode(fromBase64Url(payloadEncoded))) as Record<string, unknown>;
     const now = Math.floor(Date.now() / 1000);
     if (typeof payload.exp !== 'number' || payload.exp < now) {
       return null;
