@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Connection, Path } from '@moq/net';
 import { Local, Room, type Remote } from '@moq/room';
+import { isFlatGreen, useRemoteAudio } from './roomAudio';
 
 export type Grant = {
   enabled: boolean;
@@ -175,7 +176,9 @@ export function useMoqRoom({
         // Console handle for latency triage: `localStorage.alwah.debug = '1'` then read
         // `__alwahConnect.room.out.remotes` and each remote's `player.sync.out.delay`.
         if (localStorage.getItem('alwah.debug') === '1') {
-          (window as unknown as Record<string, unknown>).__alwahConnect = next;
+          const handle = window as unknown as Record<string, unknown>;
+          handle.__alwahConnect = next;
+          handle.__alwahFlatGreen = isFlatGreen;
         }
 
         timers.push(
@@ -204,6 +207,7 @@ export function useMoqRoom({
   }, [displayName, quality, roomSlug]);
 
   const remotes = useRemotes(session?.room ?? null);
+  const audio = useRemoteAudio(remotes);
 
   useEffect(() => {
     if (!onParticipantsChange) return;
@@ -232,6 +236,11 @@ export function useMoqRoom({
     });
   }, []);
 
+  /** Reopen the camera after a failed capture or a decoder that painted nothing usable. */
+  const retryCamera = useCallback(() => {
+    sessionRef.current?.local.camera.source.retry();
+  }, []);
+
   const leave = useCallback(() => {
     const current = sessionRef.current;
     sessionRef.current = null;
@@ -252,6 +261,9 @@ export function useMoqRoom({
     role,
     remotes,
     localStream,
+    audioBlocked: audio.blocked,
+    resumeAudio: audio.resume,
+    retryCamera,
     toggleCamera,
     toggleMicrophone,
     leave,

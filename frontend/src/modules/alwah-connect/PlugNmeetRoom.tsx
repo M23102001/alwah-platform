@@ -13,6 +13,7 @@ import {
   Users,
   Video as VideoIcon,
   VideoOff,
+  VolumeX,
   Wifi,
   WifiOff,
   X,
@@ -78,7 +79,20 @@ export function PlugNmeetRoom({
   bus,
 }: PlugNmeetRoomProps) {
   const [prefs, setPrefs] = useState<Prefs>(loadPrefs);
-  const { status, error, camera, microphone, remotes, localStream, toggleCamera, toggleMicrophone, leave } = useMoqRoom({
+  const {
+    status,
+    error,
+    camera,
+    microphone,
+    remotes,
+    localStream,
+    audioBlocked,
+    resumeAudio,
+    retryCamera,
+    toggleCamera,
+    toggleMicrophone,
+    leave,
+  } = useMoqRoom({
     roomSlug,
     displayName,
     quality: prefs.quality,
@@ -196,6 +210,22 @@ export function PlugNmeetRoom({
             {connected ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
             {connected ? (isAr ? 'متصل' : 'live') : isAr ? 'جارٍ الاتصال…' : 'connecting…'}
           </motion.span>
+          <AnimatePresence>
+            {audioBlocked && (
+              <motion.button
+                type="button"
+                initial={enter({ y: -6 })}
+                animate={settle({ y: 0 })}
+                exit={{ opacity: 0 }}
+                onClick={resumeAudio}
+                data-testid="moq-unmute"
+                className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-2 py-1 font-bold text-amber-200"
+              >
+                <VolumeX className="h-3.5 w-3.5" />
+                {isAr ? 'تشغيل الصوت' : 'Enable sound'}
+              </motion.button>
+            )}
+          </AnimatePresence>
           <motion.button
             type="button"
             whileHover={still ? undefined : { scale: 1.05 }}
@@ -236,6 +266,7 @@ export function PlugNmeetRoom({
               microphone={microphone}
               isAr={isAr}
               still={still}
+              onRetryCamera={retryCamera}
             />
             <AnimatePresence mode="popLayout">
               {tiles.map(([id, remote], index) => (
