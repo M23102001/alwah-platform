@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Badge, Button, Card, Input, Select } from '../../components/ui';
 import { useThemeAndLang } from '../../hooks/useThemeAndLang';
+import { AiAdminTabs } from './ai/AiAdminTabs';
 import { DashboardLayout } from '../../layouts/DashboardLayout';
 import { apiRequest } from '../../services/api';
 
@@ -205,6 +206,8 @@ export function AdminBotControlPage() {
   return (
     <DashboardLayout>
       <div className="space-y-6">
+        <AiAdminTabs />
+
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">

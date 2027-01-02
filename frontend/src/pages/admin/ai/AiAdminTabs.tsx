@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
-import { Boxes, Gauge, Route, Server } from 'lucide-react';
+import { Bot, Boxes, Gauge, Layers, Route, Server } from 'lucide-react';
 import { useThemeAndLang } from '../../../hooks/useThemeAndLang';
 
 const TABS = [
@@ -7,6 +7,8 @@ const TABS = [
   { to: '/admin/ai-models', icon: Boxes, ar: 'النماذج', en: 'Models' },
   { to: '/admin/ai-routing', icon: Route, ar: 'التوجيه والتحويل', en: 'Routing & failover' },
   { to: '/admin/ai-usage', icon: Gauge, ar: 'الاستهلاك والجودة', en: 'Usage & quality' },
+  { to: '/admin/ai-components', icon: Layers, ar: 'معرض المكونات', en: 'Component lab' },
+  { to: '/admin/bot-control', icon: Bot, ar: 'إدارة البوت', en: 'Bot control' },
 ];
 
 export function AiAdminTabs() {

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Layers, Sparkles } from 'lucide-react';
+import { AiAdminTabs } from './ai/AiAdminTabs';
 import { DashboardLayout } from '../../layouts/DashboardLayout';
 import { GenUiRenderer } from '../../components/genui/GenUiRenderer';
 import { useThemeAndLang } from '../../hooks/useThemeAndLang';
@@ -298,6 +299,8 @@ export function AdminAiComponentsPage() {
               : 'Every node the Generative UI protocol supports, rendered through the same registry the agent uses. Interact to see the action returned.'}
           </p>
         </header>
+
+        <AiAdminTabs />
 
         {lastAction && (
           <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-[11px] font-bold text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
