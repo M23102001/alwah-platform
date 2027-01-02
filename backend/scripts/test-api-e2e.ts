@@ -55,11 +55,11 @@ async function api(
   return { status: res.status, json };
 }
 
-async function login(): Promise<string> {
+async function login(phone = PHONE, password = PASSWORD): Promise<string> {
   const res = await fetch(`${BASE}/api/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ phone: PHONE, password: PASSWORD }),
+    body: JSON.stringify({ phone, password }),
   });
   if (!res.ok) throw new Error(`login failed: ${res.status} ${await res.text()}`);
   const raw = res.headers.get('set-cookie') ?? '';
@@ -276,6 +276,39 @@ async function main(): Promise<void> {
       const guest = await api('POST', `/api/sessions/${slug}/moq-token`, { body: {} });
       expect('moq: guests get no token (they keep the WebRTC lobby)', guest.status === 401, `status=${guest.status}`);
     }
+  }
+
+  /* ---------------------------------------------------- session rooms */
+  const teacherCookie = await login(
+    process.env.E2E_TEACHER_PHONE ?? '01000000002',
+    process.env.E2E_TEACHER_PASSWORD ?? 'Teacher@123456'
+  );
+  const roomList = await api('GET', '/api/sessions', { cookie: teacherCookie });
+  const rooms: any[] = roomList.json?.data?.sessions ?? [];
+  const roomsOk =
+    roomList.status === 200 && rooms.length > 0 && rooms.every((room) => typeof room.transport === 'string');
+  expect('sessions: the teacher sees rooms with their transport', roomsOk, `status=${roomList.status} rooms=${rooms.length}`);
+
+  const room = rooms[0];
+  if (room) {
+    const invited = await api('POST', `/api/sessions/${room.room_slug}/invite`, {
+      cookie: teacherCookie,
+      body: { student_ids: [1] },
+    });
+    expect(
+      'sessions: a teacher can invite a student into a room',
+      invited.status === 200 && invited.json?.data?.invited === 1,
+      `status=${invited.status}`
+    );
+
+    const studentCookie = await login(
+      process.env.E2E_STUDENT_PHONE ?? '01000000003',
+      process.env.E2E_STUDENT_PASSWORD ?? 'Student@123456'
+    );
+    const studentList = await api('GET', '/api/sessions', { cookie: studentCookie });
+    const studentRooms: any[] = studentList.json?.data?.sessions ?? [];
+    const seesRoom = studentList.status === 200 && studentRooms.some((row) => row.room_slug === room.room_slug);
+    expect('sessions: the invited student lists the room', seesRoom, `status=${studentList.status} rooms=${studentRooms.length}`);
   }
 
   if (READ_ONLY) {

@@ -1,19 +1,40 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, Plus, Share2, UserPlus, Video, X } from 'lucide-react';
+import { CalendarClock, Check, Plus, Share2, UserPlus, Video, Wifi, X } from 'lucide-react';
 import { Badge, Button, Card, Input, Select, Skeleton } from '../../components/ui';
+import { useThemeAndLang } from '../../hooks/useThemeAndLang';
 import { useToast } from '../../hooks/useToast';
 import { DashboardLayout } from '../../layouts/DashboardLayout';
 import { sessionApi } from '../../services/session.api';
 import { teacherApi } from '../../services/teacher.api';
 import type { OnlineSession, TeacherStudent } from '../../types';
 
+const TYPE_LABEL: Record<OnlineSession['type'], string> = {
+  class: 'حلقة تحفيظ',
+  maqraa: 'مقرأة',
+  lesson: 'درس علمي',
+};
+
 export function TeacherSessionsPage() {
   const { showToast } = useToast();
+  const { lang } = useThemeAndLang();
+  const isAr = lang === 'ar';
+  const formatWhen = (iso: string) =>
+    new Date(iso).toLocaleString(isAr ? 'ar-EG' : 'en-GB', {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      hour: 'numeric',
+      minute: '2-digit',
+    });
   const [sessions, setSessions] = useState<OnlineSession[]>([]);
   const [loading, setLoading] = useState(true);
   const [title, setTitle] = useState('');
-  const [scheduledAt, setScheduledAt] = useState(() => new Date().toISOString().slice(0, 16));
+  const [scheduledAt, setScheduledAt] = useState(() => {
+    const now = new Date();
+    now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+    return now.toISOString().slice(0, 16);
+  });
   const [type, setType] = useState<'class' | 'maqraa' | 'lesson'>('class');
   const [creating, setCreating] = useState(false);
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
@@ -93,12 +114,12 @@ export function TeacherSessionsPage() {
     <DashboardLayout>
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-extrabold text-slate-900">إدارة الحلقات والمقرأة أونلاين</h1>
-          <p className="text-sm text-slate-500">أنشئ جلسة بث مباشر وابدأ الحلقة فوراً داخل المنصة</p>
+          <h1 className="text-2xl font-extrabold text-[#0F1B17] dark:text-[#F3F1EA]">إدارة الحلقات والمقرأة أونلاين</h1>
+          <p className="text-sm text-[#5E6D67] dark:text-[#8FA39B]">أنشئ جلسة بث مباشر وابدأ الحلقة فوراً داخل المنصة</p>
         </div>
 
         <Card className="p-5">
-          <form onSubmit={handleCreate} className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+          <form onSubmit={handleCreate} className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4 items-end">
             <Input
               label="عنوان الحلقة / الدرس"
               placeholder="مثال: حلقة تصحيح التلاوة"
@@ -134,21 +155,47 @@ export function TeacherSessionsPage() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {sessions.map((s) => (
-              <Card key={s.id} className="p-5 flex flex-col justify-between gap-4">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <h3 className="font-bold text-slate-900">{s.title}</h3>
-                    <p className="text-xs text-slate-500 mt-1">
-                      {s.scheduled_at.replace('T', ' ')} • {s.teacher_name}
+              <Card key={s.id} className="p-5 flex flex-col gap-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <h3
+                      className="line-clamp-2 break-words font-bold text-[#0F1B17] dark:text-[#F3F1EA]"
+                      title={s.title}
+                    >
+                      {s.title}
+                    </h3>
+                    <p className="mt-1.5 flex items-start gap-1.5 text-xs text-[#5E6D67] dark:text-[#8FA39B]">
+                      <CalendarClock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                      <span className="min-w-0 break-words tabular-nums">
+                        {formatWhen(s.scheduled_at)} • {TYPE_LABEL[s.type] ?? s.type}
+                        {s.teacher_name ? ` • ${s.teacher_name}` : ''}
+                      </span>
                     </p>
                   </div>
-                  <Badge variant={s.is_active ? 'emerald' : 'slate'}>
-                    {s.is_active ? 'نشطة' : 'مغلقة'}
-                  </Badge>
+                  <div className="flex shrink-0 flex-col items-end gap-1.5">
+                    <Badge variant={s.is_active ? 'emerald' : 'slate'}>
+                      {s.is_active ? 'نشطة' : 'مغلقة'}
+                    </Badge>
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        s.transport === 'moq'
+                          ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                          : 'bg-slate-500/12 text-slate-600 dark:text-slate-300'
+                      }`}
+                      title={
+                        s.transport === 'moq'
+                          ? 'الحلقة تُبث عبر مرحّل MoQ (QUIC/WebTransport)'
+                          : 'الحلقة تعمل على شبكة WebRTC'
+                      }
+                    >
+                      <Wifi className="h-3 w-3" />
+                      {s.transport === 'moq' ? 'MoQ' : 'WebRTC'}
+                    </span>
+                  </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  <Link to={`/session/${s.room_slug}`} className="flex-1 min-w-[120px]">
+                <div className="flex flex-wrap items-center gap-2 border-t border-black/5 pt-3 dark:border-white/10">
+                  <Link to={`/session/${s.room_slug}`} className="min-w-[140px] flex-1">
                     <Button className="w-full" size="sm">
                       <Video className="w-4 h-4" />
                       دخول الغرفة
@@ -172,16 +219,18 @@ export function TeacherSessionsPage() {
                     <UserPlus className="w-4 h-4" />
                     دعوة طلاب
                   </Button>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => handleToggle(s)}
-                  >
+                  <Button variant="secondary" size="sm" onClick={() => handleToggle(s)}>
                     {s.is_active ? 'إغلاق' : 'تفعيل'}
                   </Button>
                 </div>
               </Card>
             ))}
+
+            {sessions.length === 0 && (
+              <Card className="p-8 text-center text-sm text-[#5E6D67] dark:text-[#8FA39B] md:col-span-2">
+                لا توجد حلقات بعد — أنشئ غرفة من الأعلى وابدأ البث فوراً.
+              </Card>
+            )}
           </div>
         )}
       </div>
@@ -189,12 +238,19 @@ export function TeacherSessionsPage() {
       {inviteSession && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
           <Card className="w-full max-w-md p-5 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+            <div className="flex items-start justify-between gap-3 border-b border-black/5 pb-3 dark:border-white/10">
               <div>
-                <h3 className="font-extrabold text-base text-slate-900">دعوة طلاب إلى: {inviteSession.title}</h3>
-                <p className="text-xs text-slate-500">ستظهر الحلقة للطلاب المدعوين فقط وتصلهم رسالة دعوة</p>
+                <h3 className="font-extrabold text-base text-[#0F1B17] dark:text-[#F3F1EA]">
+                  دعوة طلاب إلى: {inviteSession.title}
+                </h3>
+                <p className="text-xs text-[#5E6D67] dark:text-[#8FA39B]">ستظهر الحلقة للطلاب المدعوين فقط وتصلهم رسالة دعوة</p>
               </div>
-              <button type="button" onClick={() => setInviteSession(null)} className="text-slate-400 hover:text-slate-700">
+              <button
+                type="button"
+                onClick={() => setInviteSession(null)}
+                className="shrink-0 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                aria-label="إغلاق"
+              >
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -204,13 +260,14 @@ export function TeacherSessionsPage() {
                 return (
                   <label
                     key={st.id}
-                    className="flex items-center justify-between p-2 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer text-xs"
+                    className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-black/10 p-2 text-xs hover:bg-black/5 dark:border-white/10 dark:hover:bg-white/5"
                   >
-                    <span className="font-bold text-slate-800">
+                    <span className="truncate font-bold text-[#0F1B17] dark:text-[#F3F1EA]">
                       {st.name} ({st.student_code})
                     </span>
                     <input
                       type="checkbox"
+                      className="h-4 w-4 shrink-0 accent-[#065F46] dark:accent-[#0D7A5B]"
                       checked={checked}
                       onChange={() =>
                         setSelectedStudentIds((prev) =>

@@ -74,6 +74,12 @@
   - `/login`: `lg:h-dvh lg:overflow-hidden` on the grid, the hero column scrolls, the form column scrolls inside `lg:pt-10` (keeps the theme/lang buttons pinned).
   - `AdminBotControlPage`: the add-forms are `lg:sticky lg:top-24 lg:self-start` next to the long lists.
 
+## Session rooms (list pages)
+- Dates are formatted with `toLocaleString(isAr ? 'ar-EG' : 'en-GB', {...})`; never print `scheduled_at` raw — the ISO `T`/`Z` tokens flip inside RTL text and read as garbage.
+- Room cards use theme-aware colours (`text-[#0F1B17] dark:text-[#F3F1EA]`, `text-[#5E6D67] dark:text-[#8FA39B]`). Plain `text-slate-900` is invisible on the dark card surface.
+- Card header: `min-w-0 flex-1` on the text column, `shrink-0` on the badge column, `line-clamp-2 break-words` on the title. A `truncate` flex child collapses to zero width when the row wraps.
+- `session_invitations` (migration `0024`) backs "دعوة طلاب"; the student list query joins it, so a missing table 500s `/api/sessions` for every student.
+
 ## Conventions
 - RTL-first: use logical utilities (`ms-*`, `me-*`, `start-*`, `end-*`, `ps-*`, `pe-*`).
 - Arabic UI copy uses Egyptian-friendly MSA; API messages are Arabic too.
